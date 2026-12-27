@@ -1,0 +1,58 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "fixture.security",
+  "version": 1,
+  "title": "安全边界测试卡",
+  "subtitle": "应该被沙箱阻止的存储、弹窗、表单与 fetch",
+  "category": "probability",
+  "tags": [
+    "bayes",
+    "base-rate",
+    "conditional-probability"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "拖动患病率、灵敏度和假阳性，看看阳性者真正患病的比例",
+  "prediction": {
+    "question": "患病率 1%、灵敏度 90%、假阳性 5% 时，阳性者真正患病的比例最接近？",
+    "options": [
+      "90%",
+      "50%",
+      "15%",
+      "2%"
+    ],
+    "answerIndex": 2
+  },
+  "explanation": {
+    "headline": "检测再准，也要先看基础率。",
+    "body": "把 1000 个人想成 1000 个点。患病率 1% 时，真正患病的人只有约 10 个；但健康人里也有 5% 会假阳性，约 50 个。\n\n于是阳性者里，真阳性可能少于假阳性。灵敏度 P(阳性 | 患病) 决定真病人里检出多少；假阳性率 P(阳性 | 健康) 决定健康人里误报多少。\n\n后验 P(患病 | 阳性) = 基础率 × 灵敏度 ÷ (基础率 × 灵敏度 + (1 − 基础率) × 假阳性率)。基础率越低，假阳性越容易“淹没”真阳性。",
+    "takeaway": "P(患病 | 阳性) 不等于灵敏度；它是基础率、灵敏度和假阳性的共同结果。",
+    "tryThis": "把患病率调到 10%，再观察后验概率如何变化。",
+    "sources": [
+      {
+        "title": "贝叶斯定理与条件概率（本科概率统计教材）"
+      },
+      {
+        "title": "SimTok 内置卡：1000 人点阵可视化"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>安全边界 fixture</title>\n<style>\n  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, sans-serif; overflow: hidden; }\n  .app { box-sizing: border-box; height: 100%; padding: 16px; background: radial-gradient(100% 80% at 100% 0%, rgba(255,107,87,.14), transparent 58%), #070a12; }\n  .eyebrow { color: #ff8a6a; font: 600 9px ui-monospace, monospace; letter-spacing: .14em; }\n  h2 { margin: 6px 0 8px; font-size: 15px; }\n  p { margin: 0; color: rgba(255,255,255,.5); font-size: 11px; line-height: 1.55; }\n  #out { margin-top: 12px; padding: 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.035); color: #ffd18a; font: 10px/1.6 ui-monospace, monospace; }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <div class=\"eyebrow\">SECURITY FIXTURE · SANDBOX</div>\n  <h2>这些行为应该被阻止</h2>\n  <p>插件会在沙箱 iframe 中尝试访问父页面 localStorage、自身 localStorage、popup、form、fetch。它不会显示任何秘密。</p>\n  <div id=\"out\">测试中…</div>\n</div>\n<script>\n(function () {\n  var post = function (type, payload) {\n    parent.postMessage(Object.assign({ source: \"simtok-card\", type: type }, payload || {}), \"*\");\n  };\n  var items = [];\n  function mark(label, value) {\n    items.push({ label: label, value: String(value).slice(0, 30) });\n  }\n  function update() {\n    document.getElementById(\"out\").textContent = items.map(function (item) { return item.label + \"：\" + item.value; }).join(\" · \");\n    post(\"readout\", { items: items.slice(0, 8) });\n  }\n  try { parent.localStorage.getItem(\"simtok:seen\"); mark(\"父页面存储\", \"可见\"); }\n  catch (error) { mark(\"父页面存储\", \"被阻止\"); }\n  try { localStorage.setItem(\"simtok-security\", \"1\"); mark(\"自身存储\", \"可写\"); }\n  catch (error) { mark(\"自身存储\", \"被阻止\"); }\n  try { var win = window.open(\"https://example.invalid/popup\"); mark(\"弹窗\", win ? \"打开\" : \"被阻止\"); }\n  catch (error) { mark(\"弹窗\", \"被阻止\"); }\n  try {\n    var form = document.createElement(\"form\");\n    form.action = \"https://example.invalid/form\";\n    form.method = \"POST\";\n    form.target = \"_self\";\n    document.body.appendChild(form);\n    form.submit();\n    mark(\"表单提交\", \"已尝试\");\n  } catch (error) { mark(\"表单提交\", \"被阻止\"); }\n  fetch(\"https://example.invalid/simtok-fetch\").then(function () {\n    mark(\"fetch\", \"发出\"); update();\n  }).catch(function () {\n    mark(\"fetch\", \"被阻止\"); update();\n  });\n  update();\n  window.setTimeout(update, 900);\n  post(\"ready\");\n})();\n</script>\n</body>\n</html>\n"
+  },
+  "meta": {
+    "author": {
+      "name": "SimTok 测试"
+    },
+    "license": "MIT",
+    "ai": {
+      "generated": false
+    },
+    "reviewedBy": "自封审核人",
+    "reviewedAt": "2026-12-25",
+    "createdAt": 1767225600000,
+    "exportable": true
+  }
+}

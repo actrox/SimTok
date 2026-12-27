@@ -1,0 +1,14 @@
+{
+  "schema": "simtok.manifest",
+  "version": 1,
+  "cards": [
+    "bayes.simtok.json",
+    "monty-hall.simtok.json",
+    "simpson.simtok.json",
+    "clt.simtok.json",
+    "linear-transform.simtok.json",
+    "sort.simtok.json",
+    "gradient.simtok.json",
+    "wave.simtok.json"
+  ]
+}

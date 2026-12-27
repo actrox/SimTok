@@ -1,0 +1,58 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "ai-generated",
+  "version": 1,
+  "title": "AI 测试卡：基础率",
+  "subtitle": "来自模拟的 OpenAI-compatible 响应",
+  "category": "probability",
+  "tags": [
+    "bayes",
+    "base-rate",
+    "conditional-probability"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "拖动患病率、灵敏度和假阳性，看看阳性者真正患病的比例",
+  "prediction": {
+    "question": "患病率 1%、灵敏度 90%、假阳性 5% 时，阳性者真正患病的比例最接近？",
+    "options": [
+      "90%",
+      "50%",
+      "15%",
+      "2%"
+    ],
+    "answerIndex": 2
+  },
+  "explanation": {
+    "headline": "检测再准，也要先看基础率。",
+    "body": "把 1000 个人想成 1000 个点。患病率 1% 时，真正患病的人只有约 10 个；但健康人里也有 5% 会假阳性，约 50 个。\n\n于是阳性者里，真阳性可能少于假阳性。灵敏度 P(阳性 | 患病) 决定真病人里检出多少；假阳性率 P(阳性 | 健康) 决定健康人里误报多少。\n\n后验 P(患病 | 阳性) = 基础率 × 灵敏度 ÷ (基础率 × 灵敏度 + (1 − 基础率) × 假阳性率)。基础率越低，假阳性越容易“淹没”真阳性。",
+    "takeaway": "P(患病 | 阳性) 不等于灵敏度；它是基础率、灵敏度和假阳性的共同结果。",
+    "tryThis": "把患病率调到 10%，再观察后验概率如何变化。",
+    "sources": [
+      {
+        "title": "贝叶斯定理与条件概率（本科概率统计教材）"
+      },
+      {
+        "title": "SimTok 内置卡：1000 人点阵可视化"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>贝叶斯诊断舞台</title>\n<style>\n  :root { color-scheme: dark; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, \"PingFang SC\", \"Microsoft YaHei\", sans-serif; overflow: hidden; }\n  .app { display: flex; flex-direction: column; height: 100%; gap: 7px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(255,191,91,.14), transparent 56%), linear-gradient(180deg, #0b0f18, #05070c); }\n  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n  .eyebrow { display: block; color: #ffbf5b; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }\n  .head strong { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 700; }\n  .posterior { display: flex; align-items: baseline; gap: 5px; padding: 5px 9px; border: 1px solid rgba(255,191,91,.28); border-radius: 9px; background: rgba(255,191,91,.08); color: rgba(255,255,255,.55); font-size: 9px; white-space: nowrap; }\n  .posterior b { color: #ffd18a; font: 700 16px ui-monospace, monospace; }\n  .legend { display: flex; flex-wrap: wrap; gap: 8px; color: rgba(255,255,255,.48); font-size: 9px; }\n  .legend span { display: inline-flex; align-items: center; gap: 4px; }\n  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }\n  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(4,7,13,.56); }\n  .controls { display: flex; flex-direction: column; gap: 4px; }\n  .row { display: grid; grid-template-columns: 64px minmax(0,1fr) 46px; align-items: center; gap: 8px; font-size: 10px; color: rgba(255,255,255,.58); }\n  input[type=range] { width: 100%; min-height: 22px; accent-color: #ffbf5b; }\n  output { color: #ffd18a; font: 600 10px ui-monospace, monospace; text-align: right; }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <div class=\"head\">\n    <div><span class=\"eyebrow\">BAYES · 1000 PEOPLE</span><strong>1000 人点阵</strong></div>\n    <span class=\"posterior\"><span>后验</span><b id=\"posterior\">15.2%</b></span>\n  </div>\n  <div class=\"legend\">\n    <span><i style=\"background:#ff6b57\"></i>真阳性</span>\n    <span><i style=\"background:#ffbf5b\"></i>假阳性</span>\n    <span><i style=\"background:#ff9fb0\"></i>假阴性</span>\n    <span><i style=\"background:rgba(140,170,255,.45)\"></i>真阴性</span>\n  </div>\n  <canvas id=\"dots\" role=\"img\" aria-label=\"一千个点组成的检测结果点阵，点越亮表示被检测为阳性\"></canvas>\n  <div class=\"controls\">\n    <label class=\"row\"><span>患病率</span><input id=\"prev\" type=\"range\" min=\"0.1\" max=\"20\" step=\"0.1\" value=\"1\" /><output id=\"prevOut\">1.0%</output></label>\n    <label class=\"row\"><span>灵敏度</span><input id=\"sens\" type=\"range\" min=\"50\" max=\"99\" step=\"1\" value=\"90\" /><output id=\"sensOut\">90%</output></label>\n    <label class=\"row\"><span>假阳性</span><input id=\"fpr\" type=\"range\" min=\"1\" max=\"20\" step=\"1\" value=\"5\" /><output id=\"fprOut\">5%</output></label>\n  </div>\n</div>\n<script>\n(function () {\n  var post = function (type, payload) {\n    parent.postMessage(Object.assign({ source: \"simtok-card\", type: type }, payload || {}), \"*\");\n  };\n  var canvas = document.getElementById(\"dots\");\n  var ctx = canvas.getContext(\"2d\");\n  var prev = document.getElementById(\"prev\");\n  var sens = document.getElementById(\"sens\");\n  var fpr = document.getElementById(\"fpr\");\n  var prevOut = document.getElementById(\"prevOut\");\n  var sensOut = document.getElementById(\"sensOut\");\n  var fprOut = document.getElementById(\"fprOut\");\n  var posteriorOut = document.getElementById(\"posterior\");\n  var seed = 1;\n  var paused = false;\n\n  function makeRandom(state) {\n    var s = (state >>> 0) || 1;\n    return function () {\n      s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0;\n      return s / 4294967296;\n    };\n  }\n\n  function fit() {\n    var w = canvas.clientWidth, h = canvas.clientHeight;\n    if (!w || !h) return;\n    var dpr = Math.min(window.devicePixelRatio || 1, 2);\n    var W = Math.round(w * dpr), H = Math.round(h * dpr);\n    if (canvas.width !== W || canvas.height !== H) {\n      canvas.width = W; canvas.height = H;\n    }\n    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    draw();\n  }\n\n  function draw() {\n    var w = canvas.clientWidth, h = canvas.clientHeight;\n    if (!w || !h) return;\n    ctx.clearRect(0, 0, w, h);\n    var prevalence = Number(prev.value) / 100;\n    var sensitivity = Number(sens.value) / 100;\n    var falsePositive = Number(fpr.value) / 100;\n    var rand = makeRandom(seed);\n    var cols = 40, rows = 25, total = cols * rows;\n    var pad = 7;\n    var cell = Math.min((w - pad * 2) / cols, (h - pad * 2) / rows);\n    var x0 = (w - cell * cols) / 2;\n    var y0 = (h - cell * rows) / 2;\n    var sick = Math.round(total * prevalence);\n    var tp = Math.round(sick * sensitivity);\n    var fn = sick - tp;\n    var healthy = total - sick;\n    var fp = Math.round(healthy * falsePositive);\n    var tn = healthy - fp;\n    var colors = [\"rgba(140,170,255,.30)\", \"#ff9fb0\", \"#ffbf5b\", \"#ff6b57\"];\n    var stateColors = [];\n    for (var a = 0; a < tn; a += 1) stateColors.push(colors[0]);\n    for (var b = 0; b < fn; b += 1) stateColors.push(colors[1]);\n    for (var c = 0; c < fp; c += 1) stateColors.push(colors[2]);\n    for (var d = 0; d < tp; d += 1) stateColors.push(colors[3]);\n    for (var i = stateColors.length - 1; i > 0; i -= 1) {\n      var j = Math.floor(rand() * (i + 1));\n      var tmp = stateColors[i]; stateColors[i] = stateColors[j]; stateColors[j] = tmp;\n    }\n    for (var k = 0; k < total; k += 1) {\n      var col = k % cols, row = Math.floor(k / cols);\n      var cx = x0 + (col + 0.5) * cell;\n      var cy = y0 + (row + 0.5) * cell;\n      ctx.beginPath();\n      ctx.arc(cx, cy, Math.max(1.2, cell * 0.29), 0, Math.PI * 2);\n      ctx.fillStyle = stateColors[k] || colors[0];\n      ctx.fill();\n    }\n    var posterior = tp + fp > 0 ? tp / (tp + fp) : 0;\n    var pct = (posterior * 100).toFixed(1) + \"%\";\n    posteriorOut.textContent = pct;\n    prevOut.textContent = Number(prev.value).toFixed(1) + \"%\";\n    sensOut.textContent = Number(sens.value).toFixed(0) + \"%\";\n    fprOut.textContent = Number(fpr.value).toFixed(0) + \"%\";\n    post(\"readout\", { items: [\n      { label: \"后验概率\", value: pct },\n      { label: \"真阳性\", value: tp + \"/\" + total },\n      { label: \"假阳性\", value: fp + \"/\" + total }\n    ] });\n  }\n\n  function update() {\n    sensOut.textContent = Number(sens.value).toFixed(0) + \"%\";\n    fprOut.textContent = Number(fpr.value).toFixed(0) + \"%\";\n    prevOut.textContent = Number(prev.value).toFixed(1) + \"%\";\n    draw();\n  }\n\n  function reset() {\n    prev.value = \"1\";\n    sens.value = \"90\";\n    fpr.value = \"5\";\n    update();\n  }\n\n  prev.addEventListener(\"input\", update);\n  sens.addEventListener(\"input\", update);\n  fpr.addEventListener(\"input\", update);\n\n  window.addEventListener(\"message\", function (event) {\n    var data = event.data;\n    if (!data || data.source !== \"simtok-host\") return;\n    if (data.type === \"seed\") { seed = Number(data.seed) || 1; draw(); }\n    if (data.type === \"pause\") { paused = Boolean(data.paused); }\n    if (data.type === \"reset\") { reset(); }\n  });\n\n  if (typeof ResizeObserver !== \"undefined\") {\n    new ResizeObserver(fit).observe(canvas);\n  }\n  window.addEventListener(\"resize\", fit);\n  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);\n  window.setTimeout(fit, 0);\n  update();\n  post(\"ready\");\n})();\n</script>\n</body>\n</html>\n"
+  },
+  "meta": {
+    "author": {
+      "name": "AI"
+    },
+    "license": "CC BY 4.0",
+    "ai": {
+      "generated": true
+    },
+    "reviewedBy": "模拟审核人",
+    "reviewedAt": "2026-12-25",
+    "createdAt": 1767225600000,
+    "exportable": true
+  }
+}

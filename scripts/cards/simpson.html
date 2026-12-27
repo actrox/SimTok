@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>辛普森悖论舞台</title>
+<style>
+  :root { color-scheme: dark; --a: #ffbf5b; --b: #b39bff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 7px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(179,155,255,.16), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { display: block; color: #b39bff; font: 600 8.5px ui-monospace, monospace; letter-spacing: .14em; }
+  .verdict-chip { padding: 4px 7px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: rgba(255,255,255,.5); font-size: 8.5px; white-space: nowrap; }
+  .verdict-chip.is-paradox { border-color: rgba(255,191,91,.35); background: rgba(255,191,91,.08); color: #ffd18a; }
+  .verdict-text { margin: 0; min-height: 30px; color: rgba(255,255,255,.62); font-size: 10.5px; line-height: 1.4; }
+  .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .group { padding: 9px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(255,255,255,.03); }
+  .group.a { border-color: rgba(255,191,91,.18); }
+  .group.b { border-color: rgba(179,155,255,.18); }
+  .group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 6px; }
+  .group-head strong { font-size: 11px; font-weight: 750; color: #fff; }
+  .group-head b { color: var(--a); font: 700 14px ui-monospace, monospace; }
+  .group.b .group-head b { color: var(--b); }
+  .bar-row { margin-bottom: 6px; }
+  .bar-label { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 3px; color: rgba(255,255,255,.45); font-size: 8.5px; }
+  .bar-label b { color: rgba(255,255,255,.76); font: 600 9px ui-monospace, monospace; }
+  .bar-label small { color: rgba(255,255,255,.28); font-size: 7.5px; }
+  .bar { height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.08); }
+  .bar i { display: block; height: 100%; border-radius: 999px; background: var(--group); transition: width .2s ease; }
+  .group.a .bar i { background: var(--a); }
+  .group.b .bar i { background: var(--b); }
+  .bar-row.overall { margin-bottom: 0; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.07); }
+  .bar-row.overall .bar-label { color: rgba(255,255,255,.66); font-size: 9px; }
+  .bar-row.overall .bar-label b { color: #fff; font-size: 11px; }
+  .bar-row.overall .bar { height: 7px; }
+  .controls { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: grid; grid-template-columns: 80px minmax(0,1fr) 44px; align-items: center; gap: 8px; color: rgba(255,255,255,.56); font-size: 10px; }
+  input[type=range] { width: 100%; min-height: 22px; accent-color: #ffbf5b; }
+  output { color: #ffd18a; font: 600 10px ui-monospace, monospace; text-align: right; }
+  .footnote { margin-top: auto; color: rgba(255,255,255,.28); font-size: 8.5px; line-height: 1.4; }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+  @media (max-width: 330px) { .groups { gap: 5px; } .group { padding: 7px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <span class="eyebrow">SIMPSON'S PARADOX · 2 STRATA</span>
+    <span class="verdict-chip" id="verdictChip">比较中</span>
+  </div>
+  <p class="verdict-text" id="verdictText" role="status">在两个病层里 A 的成功率都更高，合并后会怎样？</p>
+  <div class="groups">
+    <section class="group a" aria-label="方案 A">
+      <div class="group-head"><strong>方案 A</strong><b id="aOverall">67.5%</b></div>
+      <div class="bar-row">
+        <div class="bar-label"><span>轻症</span><small id="aMildN">50 人</small><b>90%</b></div>
+        <div class="bar"><i style="width:90%"></i></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label"><span>重症</span><small id="aSevereN">150 人</small><b>60%</b></div>
+        <div class="bar"><i style="width:60%"></i></div>
+      </div>
+      <div class="bar-row overall">
+        <div class="bar-label"><span>合并</span><b id="aOverallSmall">67.5%</b></div>
+        <div class="bar"><i id="aOverallBar" style="width:67.5%"></i></div>
+      </div>
+    </section>
+    <section class="group b" aria-label="方案 B">
+      <div class="group-head"><strong>方案 B</strong><b id="bOverall">70.0%</b></div>
+      <div class="bar-row">
+        <div class="bar-label"><span>轻症</span><small id="bMildN">150 人</small><b>80%</b></div>
+        <div class="bar"><i style="width:80%"></i></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label"><span>重症</span><small id="bSevereN">50 人</small><b>40%</b></div>
+        <div class="bar"><i style="width:40%"></i></div>
+      </div>
+      <div class="bar-row overall">
+        <div class="bar-label"><span>合并</span><b id="bOverallSmall">70.0%</b></div>
+        <div class="bar"><i id="bOverallBar" style="width:70%"></i></div>
+      </div>
+    </section>
+  </div>
+  <div class="controls">
+    <label class="row"><span>A 重症占比</span><input id="aSevere" type="range" min="0" max="100" step="1" value="75" /><output id="aSevereOut">75%</output></label>
+    <label class="row"><span>B 重症占比</span><input id="bSevere" type="range" min="0" max="100" step="1" value="25" /><output id="bSevereOut">25%</output></label>
+  </div>
+  <p class="footnote">两组各 200 人。轻症 / 重症成功率固定：A 90% / 60%，B 80% / 40%。</p>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var aSevere = document.getElementById("aSevere");
+  var bSevere = document.getElementById("bSevere");
+  var aSevereOut = document.getElementById("aSevereOut");
+  var bSevereOut = document.getElementById("bSevereOut");
+  var aMildN = document.getElementById("aMildN");
+  var aSevereN = document.getElementById("aSevereN");
+  var bMildN = document.getElementById("bMildN");
+  var bSevereN = document.getElementById("bSevereN");
+  var aOverall = document.getElementById("aOverall");
+  var bOverall = document.getElementById("bOverall");
+  var aOverallSmall = document.getElementById("aOverallSmall");
+  var bOverallSmall = document.getElementById("bOverallSmall");
+  var aOverallBar = document.getElementById("aOverallBar");
+  var bOverallBar = document.getElementById("bOverallBar");
+  var verdictChip = document.getElementById("verdictChip");
+  var verdictText = document.getElementById("verdictText");
+  var paused = false;
+
+  function groupStats(severePercent) {
+    var total = 200;
+    var severe = Math.round(total * severePercent / 100);
+    var mild = total - severe;
+    return { mild: mild, severe: severe, total: total };
+  }
+
+  function compute() {
+    var a = groupStats(Number(aSevere.value));
+    var b = groupStats(Number(bSevere.value));
+    var aMildRate = 0.9, aSevereRate = 0.6, bMildRate = 0.8, bSevereRate = 0.4;
+    var aSuccess = a.mild * aMildRate + a.severe * aSevereRate;
+    var bSuccess = b.mild * bMildRate + b.severe * bSevereRate;
+    var aRate = aSuccess / a.total;
+    var bRate = bSuccess / b.total;
+    var aPct = (aRate * 100).toFixed(1) + "%";
+    var bPct = (bRate * 100).toFixed(1) + "%";
+
+    aSevereOut.textContent = aSevere.value + "%";
+    bSevereOut.textContent = bSevere.value + "%";
+    aMildN.textContent = a.mild + " 人";
+    aSevereN.textContent = a.severe + " 人";
+    bMildN.textContent = b.mild + " 人";
+    bSevereN.textContent = b.severe + " 人";
+    aOverall.textContent = aPct;
+    bOverall.textContent = bPct;
+    aOverallSmall.textContent = aPct;
+    bOverallSmall.textContent = bPct;
+    aOverallBar.style.width = (aRate * 100).toFixed(1) + "%";
+    bOverallBar.style.width = (bRate * 100).toFixed(1) + "%";
+
+    var paradox = aRate < bRate;
+    verdictChip.textContent = paradox ? "合并后反转" : aRate > bRate ? "合并后 A 更高" : "合并后持平";
+    verdictChip.classList.toggle("is-paradox", paradox);
+    if (paradox) {
+      verdictText.textContent = "辛普森悖论：A 在轻症和重症都更高，但合并后 B 更高——因为 A 的重症患者更多。";
+    } else if (aRate > bRate) {
+      verdictText.textContent = "当前权重下，合并后 A 也更高。但组内 A 仍然更高——改变权重才会反转。";
+    } else {
+      verdictText.textContent = "合并后恰好持平；分组内 A 的成功率仍然都更高。";
+    }
+
+    post("readout", { items: [
+      { label: "A 合并成功率", value: aPct },
+      { label: "B 合并成功率", value: bPct },
+      { label: "A 组内", value: "90% / 60%" },
+      { label: "B 组内", value: "80% / 40%" }
+    ] });
+  }
+
+  function reset() {
+    aSevere.value = "75";
+    bSevere.value = "25";
+    compute();
+  }
+
+  aSevere.addEventListener("input", compute);
+  bSevere.addEventListener("input", compute);
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.source !== "simtok-host") return;
+    if (data.type === "seed") { compute(); }
+    if (data.type === "pause") { paused = Boolean(data.paused); }
+    if (data.type === "reset") { reset(); }
+  });
+
+  reset();
+  post("ready");
+})();
+</script>
+</body>
+</html>

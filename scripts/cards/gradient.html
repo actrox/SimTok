@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梯度下降舞台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 6px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(115,230,165,.12), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { display: block; color: #73e6a5; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }
+  .status-chip { padding: 4px 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; color: rgba(255,255,255,.55); font: 600 10px ui-monospace, monospace; white-space: nowrap; }
+  .status-chip.is-converge { border-color: rgba(115,230,165,.3); background: rgba(115,230,165,.08); color: #9df3c2; }
+  .status-chip.is-oscillate { border-color: rgba(255,191,91,.3); background: rgba(255,191,91,.08); color: #ffd18a; }
+  .status-chip.is-diverge { border-color: rgba(255,107,87,.32); background: rgba(255,107,87,.09); color: #ffb6aa; }
+  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(4,7,13,.56); }
+  .controls { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: grid; grid-template-columns: 62px minmax(0,1fr) 44px; align-items: center; gap: 8px; color: rgba(255,255,255,.56); font-size: 10px; }
+  input[type=range] { width: 100%; min-height: 24px; accent-color: #73e6a5; }
+  output { color: #9df3c2; font: 600 10px ui-monospace, monospace; text-align: right; }
+  .formula-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .formula { color: rgba(255,255,255,.32); font: 9px ui-monospace, monospace; }
+  button { min-height: 28px; padding: 0 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: rgba(255,255,255,.035); color: rgba(255,255,255,.58); font-size: 9.5px; }
+  button:hover { color: #fff; border-color: rgba(115,230,165,.35); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <span class="eyebrow">GRADIENT DESCENT · LR MATTERS</span>
+    <span class="status-chip" id="statusChip">收敛</span>
+  </div>
+  <canvas id="plot" role="img" aria-label="凸函数上的梯度下降轨迹；学习率决定收敛、震荡或发散"></canvas>
+  <div class="controls">
+    <label class="row"><span>学习率 α</span><input id="lr" type="range" min="0.05" max="2.3" step="0.01" value="0.2" aria-label="学习率" /><output id="lrOut">0.20</output></label>
+    <div class="formula-row">
+      <span class="formula">f(x) = x² / 2 · x₀ = 3 · 60 步</span>
+      <button type="button" id="replay">重播</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var canvas = document.getElementById("plot");
+  var ctx = canvas.getContext("2d");
+  var lrEl = document.getElementById("lr");
+  var lrOut = document.getElementById("lrOut");
+  var statusChip = document.getElementById("statusChip");
+  var replayBtn = document.getElementById("replay");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var paused = false;
+  var trajectory = [];
+  var shown = 0;
+  var animating = false;
+  var raf = 0;
+  var lastTs = 0;
+  var status = "收敛";
+  var statusKey = "converge";
+  var finalAbs = 0;
+
+  function fit() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function formatAbs(value) {
+    if (!isFinite(value)) return "∞";
+    if (value >= 1000) return value.toExponential(1);
+    return value.toFixed(2);
+  }
+
+  function compute(readout) {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    animating = false;
+    var lr = Number(lrEl.value);
+    lrOut.textContent = lr.toFixed(2);
+    var x = 3;
+    trajectory = [x];
+    for (var i = 0; i < 60; i += 1) {
+      x = x - lr * x;
+      trajectory.push(x);
+      if (!isFinite(x) || Math.abs(x) > 10000) break;
+    }
+    finalAbs = Math.abs(trajectory[trajectory.length - 1]);
+    if (!isFinite(finalAbs) || finalAbs > 10000) {
+      status = "发散"; statusKey = "diverge";
+    } else if (Math.abs(lr - 2) < 0.005) {
+      status = "震荡（不收敛）"; statusKey = "oscillate";
+    } else if (lr > 2) {
+      status = "发散"; statusKey = "diverge";
+    } else if (lr > 1) {
+      if (finalAbs < 0.01) { status = "震荡收敛"; statusKey = "oscillate"; }
+      else { status = "震荡 · 收敛较慢"; statusKey = "oscillate"; }
+    } else if (Math.abs(lr - 1) < 0.005) {
+      status = "一步收敛"; statusKey = "converge";
+    } else {
+      if (finalAbs < 0.01) { status = "收敛"; statusKey = "converge"; }
+      else { status = "收敛较慢"; statusKey = "oscillate"; }
+    }
+    statusChip.textContent = status;
+    statusChip.className = "status-chip is-" + statusKey;
+    if (readout !== false) {
+      shown = reduce || paused ? trajectory.length : 1;
+      animating = !reduce && !paused;
+      draw();
+      postReadout();
+      if (animating) {
+        lastTs = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    }
+  }
+
+  function postReadout() {
+    var xNow = trajectory[Math.max(0, Math.min(shown, trajectory.length) - 1)];
+    post("readout", { items: [
+      { label: "学习率", value: Number(lrEl.value).toFixed(2) },
+      { label: "当前 x", value: xNow.toFixed(2) },
+      { label: "60 步后 |x|", value: formatAbs(finalAbs) },
+      { label: "状态", value: status }
+    ] });
+  }
+
+  function frame(ts) {
+    raf = 0;
+    if (!animating || paused || document.hidden) return;
+    if (!lastTs) lastTs = ts;
+    if (ts - lastTs >= 34) {
+      lastTs = ts;
+      shown += 1;
+      draw();
+      postReadout();
+      if (shown >= trajectory.length) { animating = false; return; }
+    }
+    if (animating && !paused && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+
+  function draw() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+    var left = 30, right = 12, top = 11, bottom = 23;
+    var plotW = Math.max(1, w - left - right);
+    var plotH = Math.max(1, h - top - bottom);
+    var xMin = -4.5, xMax = 4.5, yMin = 0, yMax = 11.5;
+    function px(x) { return left + ((x - xMin) / (xMax - xMin)) * plotW; }
+    function py(y) { return top + plotH - ((y - yMin) / (yMax - yMin)) * plotH; }
+
+    ctx.strokeStyle = "rgba(255,255,255,.06)";
+    ctx.lineWidth = 1;
+    for (var gx = -4; gx <= 4; gx += 1) {
+      ctx.beginPath(); ctx.moveTo(px(gx), top); ctx.lineTo(px(gx), top + plotH); ctx.stroke();
+    }
+    for (var gy = 0; gy <= 10; gy += 2) {
+      ctx.beginPath(); ctx.moveTo(left, py(gy)); ctx.lineTo(left + plotW, py(gy)); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.18)";
+    ctx.beginPath(); ctx.moveTo(left, py(0)); ctx.lineTo(left + plotW, py(0)); ctx.stroke();
+
+    ctx.beginPath();
+    for (var s = 0; s <= 160; s += 1) {
+      var x = xMin + ((xMax - xMin) * s) / 160;
+      var y = 0.5 * x * x;
+      if (s === 0) ctx.moveTo(px(x), py(y)); else ctx.lineTo(px(x), py(y));
+    }
+    ctx.strokeStyle = "rgba(101,216,255,.65)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    var color = statusKey === "diverge" ? "#ff6b57" : statusKey === "oscillate" ? "#ffbf5b" : "#73e6a5";
+    var count = Math.max(1, Math.min(shown, trajectory.length));
+    ctx.beginPath();
+    var started = false;
+    for (var i = 0; i < count; i += 1) {
+      var tx = trajectory[i];
+      if (!isFinite(tx) || Math.abs(tx) > 5) continue;
+      var ty = 0.5 * tx * tx;
+      if (ty > yMax) continue;
+      if (!started) { ctx.moveTo(px(tx), py(ty)); started = true; } else ctx.lineTo(px(tx), py(ty));
+    }
+    if (started) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    for (var j = 0; j < count; j += 1) {
+      var jx = trajectory[j];
+      if (!isFinite(jx) || Math.abs(jx) > 5) continue;
+      var jy = 0.5 * jx * jx;
+      if (jy > yMax) continue;
+      ctx.beginPath();
+      ctx.arc(px(jx), py(jy), j === count - 1 ? 4 : 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = j === count - 1 ? "#fff5e8" : color;
+      ctx.globalAlpha = j === count - 1 ? 1 : 0.72;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,.32)";
+    ctx.font = "8.5px ui-monospace, monospace";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillText("f(x) = x²/2", left + 4, top + 2);
+    ctx.fillText("x₀ = 3", left + 4, top + 14);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText("x", px(0), py(0) + 4);
+    ctx.textAlign = "right";
+    ctx.fillText("4.5", left + plotW, top + plotH + 5);
+    ctx.textAlign = "left";
+    ctx.fillText("-4.5", left, top + plotH + 5);
+  }
+
+  lrEl.addEventListener("input", function () { compute(true); });
+  replayBtn.addEventListener("click", function () { compute(true); });
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.source !== "simtok-host") return;
+    if (data.type === "seed") { compute(true); }
+    if (data.type === "pause") {
+      paused = Boolean(data.paused);
+      if (paused) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (animating && !raf) {
+        lastTs = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    if (data.type === "reset") { lrEl.value = "0.2"; compute(true); }
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    } else if (animating && !paused && !raf) {
+      lastTs = 0;
+      raf = requestAnimationFrame(frame);
+    }
+  });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(canvas);
+  window.addEventListener("resize", fit);
+  lrOut.textContent = Number(lrEl.value).toFixed(2);
+  compute(false);
+  shown = trajectory.length;
+  draw();
+  postReadout();
+  post("ready");
+})();
+</script>
+</body>
+</html>

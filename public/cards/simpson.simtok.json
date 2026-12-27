@@ -1,0 +1,57 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "simtok.simpson",
+  "version": 1,
+  "title": "每组都更好，合并却输了",
+  "subtitle": "拖动两组重症比例，看权重如何逆转合并趋势",
+  "category": "probability",
+  "tags": [
+    "simpson-paradox",
+    "aggregation",
+    "statistics"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "拖动 A / B 的重症占比，观察组内成功率与合并成功率",
+  "prediction": {
+    "question": "A 在轻症和重症的成功率都高于 B；合并后 A 一定也更高吗？",
+    "options": [
+      "一定",
+      "不一定",
+      "只有样本大时"
+    ],
+    "answerIndex": 1
+  },
+  "explanation": {
+    "headline": "分组结果和合并结果，可以指向相反方向。",
+    "body": "A 在轻症 90%、重症 60%，B 是 80% 和 40%——组内 A 都更好。但如果 A 的病人更多是重症，而重症本来就难治，A 的合并成功率会被拉低。\n\n合并成功率 =（轻症人数 × 轻症成功率 + 重症人数 × 重症成功率）÷ 总人数。不同组在两层中的权重不同，合并时就可能产生辛普森悖论。\n\n这不是数学诡计：任何时候把不同群体合并，都要检查权重是否可比。",
+    "takeaway": "比较分组结果时，先问“两组的病例构成一样吗？”",
+    "tryThis": "把 A 的重症占比调到 25%、B 调到 75%，看谁合并后更高。",
+    "sources": [
+      {
+        "title": "辛普森悖论（统计学教材）"
+      },
+      {
+        "title": "SimTok 内置卡：两层权重与合并"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>辛普森悖论舞台</title>\n<style>\n  :root { color-scheme: dark; --a: #ffbf5b; --b: #b39bff; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, \"PingFang SC\", \"Microsoft YaHei\", sans-serif; overflow: hidden; }\n  .app { display: flex; flex-direction: column; height: 100%; gap: 7px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(179,155,255,.16), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }\n  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n  .eyebrow { display: block; color: #b39bff; font: 600 8.5px ui-monospace, monospace; letter-spacing: .14em; }\n  .verdict-chip { padding: 4px 7px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: rgba(255,255,255,.5); font-size: 8.5px; white-space: nowrap; }\n  .verdict-chip.is-paradox { border-color: rgba(255,191,91,.35); background: rgba(255,191,91,.08); color: #ffd18a; }\n  .verdict-text { margin: 0; min-height: 30px; color: rgba(255,255,255,.62); font-size: 10.5px; line-height: 1.4; }\n  .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .group { padding: 9px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(255,255,255,.03); }\n  .group.a { border-color: rgba(255,191,91,.18); }\n  .group.b { border-color: rgba(179,155,255,.18); }\n  .group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 6px; }\n  .group-head strong { font-size: 11px; font-weight: 750; color: #fff; }\n  .group-head b { color: var(--a); font: 700 14px ui-monospace, monospace; }\n  .group.b .group-head b { color: var(--b); }\n  .bar-row { margin-bottom: 6px; }\n  .bar-label { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 3px; color: rgba(255,255,255,.45); font-size: 8.5px; }\n  .bar-label b { color: rgba(255,255,255,.76); font: 600 9px ui-monospace, monospace; }\n  .bar-label small { color: rgba(255,255,255,.28); font-size: 7.5px; }\n  .bar { height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.08); }\n  .bar i { display: block; height: 100%; border-radius: 999px; background: var(--group); transition: width .2s ease; }\n  .group.a .bar i { background: var(--a); }\n  .group.b .bar i { background: var(--b); }\n  .bar-row.overall { margin-bottom: 0; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.07); }\n  .bar-row.overall .bar-label { color: rgba(255,255,255,.66); font-size: 9px; }\n  .bar-row.overall .bar-label b { color: #fff; font-size: 11px; }\n  .bar-row.overall .bar { height: 7px; }\n  .controls { display: flex; flex-direction: column; gap: 4px; }\n  .row { display: grid; grid-template-columns: 80px minmax(0,1fr) 44px; align-items: center; gap: 8px; color: rgba(255,255,255,.56); font-size: 10px; }\n  input[type=range] { width: 100%; min-height: 22px; accent-color: #ffbf5b; }\n  output { color: #ffd18a; font: 600 10px ui-monospace, monospace; text-align: right; }\n  .footnote { margin-top: auto; color: rgba(255,255,255,.28); font-size: 8.5px; line-height: 1.4; }\n  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }\n  @media (max-width: 330px) { .groups { gap: 5px; } .group { padding: 7px; } }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <div class=\"head\">\n    <span class=\"eyebrow\">SIMPSON'S PARADOX · 2 STRATA</span>\n    <span class=\"verdict-chip\" id=\"verdictChip\">比较中</span>\n  </div>\n  <p class=\"verdict-text\" id=\"verdictText\" role=\"status\">在两个病层里 A 的成功率都更高，合并后会怎样？</p>\n  <div class=\"groups\">\n    <section class=\"group a\" aria-label=\"方案 A\">\n      <div class=\"group-head\"><strong>方案 A</strong><b id=\"aOverall\">67.5%</b></div>\n      <div class=\"bar-row\">\n        <div class=\"bar-label\"><span>轻症</span><small id=\"aMildN\">50 人</small><b>90%</b></div>\n        <div class=\"bar\"><i style=\"width:90%\"></i></div>\n      </div>\n      <div class=\"bar-row\">\n        <div class=\"bar-label\"><span>重症</span><small id=\"aSevereN\">150 人</small><b>60%</b></div>\n        <div class=\"bar\"><i style=\"width:60%\"></i></div>\n      </div>\n      <div class=\"bar-row overall\">\n        <div class=\"bar-label\"><span>合并</span><b id=\"aOverallSmall\">67.5%</b></div>\n        <div class=\"bar\"><i id=\"aOverallBar\" style=\"width:67.5%\"></i></div>\n      </div>\n    </section>\n    <section class=\"group b\" aria-label=\"方案 B\">\n      <div class=\"group-head\"><strong>方案 B</strong><b id=\"bOverall\">70.0%</b></div>\n      <div class=\"bar-row\">\n        <div class=\"bar-label\"><span>轻症</span><small id=\"bMildN\">150 人</small><b>80%</b></div>\n        <div class=\"bar\"><i style=\"width:80%\"></i></div>\n      </div>\n      <div class=\"bar-row\">\n        <div class=\"bar-label\"><span>重症</span><small id=\"bSevereN\">50 人</small><b>40%</b></div>\n        <div class=\"bar\"><i style=\"width:40%\"></i></div>\n      </div>\n      <div class=\"bar-row overall\">\n        <div class=\"bar-label\"><span>合并</span><b id=\"bOverallSmall\">70.0%</b></div>\n        <div class=\"bar\"><i id=\"bOverallBar\" style=\"width:70%\"></i></div>\n      </div>\n    </section>\n  </div>\n  <div class=\"controls\">\n    <label class=\"row\"><span>A 重症占比</span><input id=\"aSevere\" type=\"range\" min=\"0\" max=\"100\" step=\"1\" value=\"75\" /><output id=\"aSevereOut\">75%</output></label>\n    <label class=\"row\"><span>B 重症占比</span><input id=\"bSevere\" type=\"range\" min=\"0\" max=\"100\" step=\"1\" value=\"25\" /><output id=\"bSevereOut\">25%</output></label>\n  </div>\n  <p class=\"footnote\">两组各 200 人。轻症 / 重症成功率固定：A 90% / 60%，B 80% / 40%。</p>\n</div>\n<script>\n(function () {\n  var post = function (type, payload) {\n    parent.postMessage(Object.assign({ source: \"simtok-card\", type: type }, payload || {}), \"*\");\n  };\n  var aSevere = document.getElementById(\"aSevere\");\n  var bSevere = document.getElementById(\"bSevere\");\n  var aSevereOut = document.getElementById(\"aSevereOut\");\n  var bSevereOut = document.getElementById(\"bSevereOut\");\n  var aMildN = document.getElementById(\"aMildN\");\n  var aSevereN = document.getElementById(\"aSevereN\");\n  var bMildN = document.getElementById(\"bMildN\");\n  var bSevereN = document.getElementById(\"bSevereN\");\n  var aOverall = document.getElementById(\"aOverall\");\n  var bOverall = document.getElementById(\"bOverall\");\n  var aOverallSmall = document.getElementById(\"aOverallSmall\");\n  var bOverallSmall = document.getElementById(\"bOverallSmall\");\n  var aOverallBar = document.getElementById(\"aOverallBar\");\n  var bOverallBar = document.getElementById(\"bOverallBar\");\n  var verdictChip = document.getElementById(\"verdictChip\");\n  var verdictText = document.getElementById(\"verdictText\");\n  var paused = false;\n\n  function groupStats(severePercent) {\n    var total = 200;\n    var severe = Math.round(total * severePercent / 100);\n    var mild = total - severe;\n    return { mild: mild, severe: severe, total: total };\n  }\n\n  function compute() {\n    var a = groupStats(Number(aSevere.value));\n    var b = groupStats(Number(bSevere.value));\n    var aMildRate = 0.9, aSevereRate = 0.6, bMildRate = 0.8, bSevereRate = 0.4;\n    var aSuccess = a.mild * aMildRate + a.severe * aSevereRate;\n    var bSuccess = b.mild * bMildRate + b.severe * bSevereRate;\n    var aRate = aSuccess / a.total;\n    var bRate = bSuccess / b.total;\n    var aPct = (aRate * 100).toFixed(1) + \"%\";\n    var bPct = (bRate * 100).toFixed(1) + \"%\";\n\n    aSevereOut.textContent = aSevere.value + \"%\";\n    bSevereOut.textContent = bSevere.value + \"%\";\n    aMildN.textContent = a.mild + \" 人\";\n    aSevereN.textContent = a.severe + \" 人\";\n    bMildN.textContent = b.mild + \" 人\";\n    bSevereN.textContent = b.severe + \" 人\";\n    aOverall.textContent = aPct;\n    bOverall.textContent = bPct;\n    aOverallSmall.textContent = aPct;\n    bOverallSmall.textContent = bPct;\n    aOverallBar.style.width = (aRate * 100).toFixed(1) + \"%\";\n    bOverallBar.style.width = (bRate * 100).toFixed(1) + \"%\";\n\n    var paradox = aRate < bRate;\n    verdictChip.textContent = paradox ? \"合并后反转\" : aRate > bRate ? \"合并后 A 更高\" : \"合并后持平\";\n    verdictChip.classList.toggle(\"is-paradox\", paradox);\n    if (paradox) {\n      verdictText.textContent = \"辛普森悖论：A 在轻症和重症都更高，但合并后 B 更高——因为 A 的重症患者更多。\";\n    } else if (aRate > bRate) {\n      verdictText.textContent = \"当前权重下，合并后 A 也更高。但组内 A 仍然更高——改变权重才会反转。\";\n    } else {\n      verdictText.textContent = \"合并后恰好持平；分组内 A 的成功率仍然都更高。\";\n    }\n\n    post(\"readout\", { items: [\n      { label: \"A 合并成功率\", value: aPct },\n      { label: \"B 合并成功率\", value: bPct },\n      { label: \"A 组内\", value: \"90% / 60%\" },\n      { label: \"B 组内\", value: \"80% / 40%\" }\n    ] });\n  }\n\n  function reset() {\n    aSevere.value = \"75\";\n    bSevere.value = \"25\";\n    compute();\n  }\n\n  aSevere.addEventListener(\"input\", compute);\n  bSevere.addEventListener(\"input\", compute);\n\n  window.addEventListener(\"message\", function (event) {\n    var data = event.data;\n    if (!data || data.source !== \"simtok-host\") return;\n    if (data.type === \"seed\") { compute(); }\n    if (data.type === \"pause\") { paused = Boolean(data.paused); }\n    if (data.type === \"reset\") { reset(); }\n  });\n\n  reset();\n  post(\"ready\");\n})();\n</script>\n</body>\n</html>\n"
+  },
+  "meta": {
+    "author": {
+      "name": "SimTok 内置卡组"
+    },
+    "license": "CC BY 4.0",
+    "ai": {
+      "generated": false
+    },
+    "reviewedBy": "SimTok 内容组",
+    "reviewedAt": "2026-12-25",
+    "createdAt": 1798156800000,
+    "exportable": true
+  }
+}

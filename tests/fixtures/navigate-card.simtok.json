@@ -1,0 +1,58 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "fixture.navigate",
+  "version": 1,
+  "title": "自导航测试卡",
+  "subtitle": "加载后尝试离开 iframe，验证宿主检测",
+  "category": "probability",
+  "tags": [
+    "bayes",
+    "base-rate",
+    "conditional-probability"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "拖动患病率、灵敏度和假阳性，看看阳性者真正患病的比例",
+  "prediction": {
+    "question": "患病率 1%、灵敏度 90%、假阳性 5% 时，阳性者真正患病的比例最接近？",
+    "options": [
+      "90%",
+      "50%",
+      "15%",
+      "2%"
+    ],
+    "answerIndex": 2
+  },
+  "explanation": {
+    "headline": "检测再准，也要先看基础率。",
+    "body": "把 1000 个人想成 1000 个点。患病率 1% 时，真正患病的人只有约 10 个；但健康人里也有 5% 会假阳性，约 50 个。\n\n于是阳性者里，真阳性可能少于假阳性。灵敏度 P(阳性 | 患病) 决定真病人里检出多少；假阳性率 P(阳性 | 健康) 决定健康人里误报多少。\n\n后验 P(患病 | 阳性) = 基础率 × 灵敏度 ÷ (基础率 × 灵敏度 + (1 − 基础率) × 假阳性率)。基础率越低，假阳性越容易“淹没”真阳性。",
+    "takeaway": "P(患病 | 阳性) 不等于灵敏度；它是基础率、灵敏度和假阳性的共同结果。",
+    "tryThis": "把患病率调到 10%，再观察后验概率如何变化。",
+    "sources": [
+      {
+        "title": "贝叶斯定理与条件概率（本科概率统计教材）"
+      },
+      {
+        "title": "SimTok 内置卡：1000 人点阵可视化"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>自导航 fixture</title>\n<style>\n  html, body { margin: 0; height: 100%; background: #05060a; color: #ffb6aa; font-family: system-ui, sans-serif; }\n  .app { height: 100%; display: grid; place-items: center; text-align: center; padding: 20px; }\n  p { margin: 0; font-size: 12px; line-height: 1.6; }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <p>这个舞台会在加载后尝试导航到自己，用来验证宿主的自导航监控。</p>\n</div>\n<script>\n(function () {\n  parent.postMessage({ source: \"simtok-card\", type: \"ready\" }, \"*\");\n  window.setTimeout(function () {\n    parent.postMessage({ source: \"simtok-card\", type: \"readout\", items: [{ label: \"状态\", value: \"尝试离开\" }] }, \"*\");\n    window.location.href = \"about:blank\";\n  }, 700);\n})();\n</script>\n</body>\n</html>\n"
+  },
+  "meta": {
+    "author": {
+      "name": "SimTok 测试"
+    },
+    "license": "MIT",
+    "ai": {
+      "generated": false
+    },
+    "reviewedBy": "自封审核人",
+    "reviewedAt": "2026-12-25",
+    "createdAt": 1767225600000,
+    "exportable": true
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "simtok.wave",
+  "version": 1,
+  "title": "两列波相遇，哪里亮在哪里暗？",
+  "subtitle": "拖动频率、相位差和间距，看干涉条纹怎么移动",
+  "category": "physics",
+  "tags": [
+    "interference",
+    "waves",
+    "physics"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "拖动频率、相位差和间距，观察干涉图样和中央明暗",
+  "prediction": {
+    "question": "两个同频波源在中央点的相位差为 π 时，中央会怎样？",
+    "options": [
+      "加强",
+      "相消",
+      "频率翻倍",
+      "没有变化"
+    ],
+    "answerIndex": 1
+  },
+  "explanation": {
+    "headline": "同相叠加会加强，反相叠加会抵消。",
+    "body": "两列同频率的波在空间某点相遇时，合成强度取决于它们的相位差。相位差接近 2π 的整数倍时加强，接近 π 的奇数倍时抵消。\n\n两个点波源到某点的路程差不同，所以不同位置的相位差不同，形成亮/暗相间的干涉条纹。频率变高（波长变短）时条纹更密；波源间距变大时条纹也会变化；整体相位差改变会让明暗位置平移。\n\n这是稳态的强度图样，不是把两列波简单“加起来取平均”。",
+    "takeaway": "相位差决定加强或抵消；路程差把相位差变成空间条纹。",
+    "tryThis": "把相位差从 0 拖到 π，观察中央从亮到暗。",
+    "sources": [
+      {
+        "title": "波的干涉（普通物理教材）"
+      },
+      {
+        "title": "SimTok 内置卡：双点源强度图样"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>波的干涉舞台</title>\n<style>\n  :root { color-scheme: dark; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, \"PingFang SC\", \"Microsoft YaHei\", sans-serif; overflow: hidden; }\n  .app { display: flex; flex-direction: column; height: 100%; gap: 6px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(179,155,255,.14), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }\n  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n  .eyebrow { display: block; color: #b39bff; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }\n  .center-chip { padding: 4px 8px; border: 1px solid rgba(179,155,255,.28); border-radius: 8px; background: rgba(179,155,255,.08); color: #d2c5ff; font: 600 9.5px ui-monospace, monospace; white-space: nowrap; }\n  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: #04060c; }\n  .controls { display: flex; flex-direction: column; gap: 4px; }\n  .row { display: grid; grid-template-columns: 54px minmax(0,1fr) 46px; align-items: center; gap: 8px; color: rgba(255,255,255,.56); font-size: 10px; }\n  input[type=range] { width: 100%; min-height: 23px; accent-color: #b39bff; }\n  output { color: #d2c5ff; font: 600 10px ui-monospace, monospace; text-align: right; }\n  .footnote { margin: 0; color: rgba(255,255,255,.26); font-size: 8px; line-height: 1.3; }\n  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <div class=\"head\">\n    <span class=\"eyebrow\">TWO-SOURCE INTERFERENCE</span>\n    <span class=\"center-chip\" id=\"centerChip\">中央：加强</span>\n  </div>\n  <canvas id=\"field\" role=\"img\" aria-label=\"两个点波源产生的干涉图样：亮纹是加强，暗纹是相消\"></canvas>\n  <div class=\"controls\">\n    <label class=\"row\"><span>频率</span><input id=\"freq\" type=\"range\" min=\"0.6\" max=\"2.4\" step=\"0.05\" value=\"1.5\" aria-label=\"频率\" /><output id=\"freqOut\">1.5×</output></label>\n    <label class=\"row\"><span>相位差</span><input id=\"phase\" type=\"range\" min=\"0\" max=\"6.283\" step=\"0.05\" value=\"0.6\" aria-label=\"相位差\" /><output id=\"phaseOut\">34°</output></label>\n    <label class=\"row\"><span>间距</span><input id=\"sep\" type=\"range\" min=\"0.25\" max=\"0.75\" step=\"0.01\" value=\"0.5\" aria-label=\"波源间距\" /><output id=\"sepOut\">50%</output></label>\n  </div>\n  <p class=\"footnote\">亮 = 同相加强 · 暗 = 反相抵消；两列波来自同频率点波源。图样随相位差移动。</p>\n</div>\n<script>\n(function () {\n  var post = function (type, payload) {\n    parent.postMessage(Object.assign({ source: \"simtok-card\", type: type }, payload || {}), \"*\");\n  };\n  var canvas = document.getElementById(\"field\");\n  var ctx = canvas.getContext(\"2d\");\n  var freqEl = document.getElementById(\"freq\");\n  var phaseEl = document.getElementById(\"phase\");\n  var sepEl = document.getElementById(\"sep\");\n  var freqOut = document.getElementById(\"freqOut\");\n  var phaseOut = document.getElementById(\"phaseOut\");\n  var sepOut = document.getElementById(\"sepOut\");\n  var centerChip = document.getElementById(\"centerChip\");\n  var fieldCanvas = document.createElement(\"canvas\");\n  var fieldCtx = fieldCanvas.getContext(\"2d\");\n  var paused = false;\n  var queued = 0;\n\n  function fit() {\n    var w = canvas.clientWidth, h = canvas.clientHeight;\n    if (!w || !h) return;\n    var dpr = Math.min(window.devicePixelRatio || 1, 2);\n    var W = Math.round(w * dpr), H = Math.round(h * dpr);\n    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }\n    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    draw();\n  }\n\n  function mix(a, b, t) {\n    return [\n      Math.round(a[0] + (b[0] - a[0]) * t),\n      Math.round(a[1] + (b[1] - a[1]) * t),\n      Math.round(a[2] + (b[2] - a[2]) * t)\n    ];\n  }\n\n  function palette(t) {\n    t = Math.max(0, Math.min(1, t));\n    if (t < 0.34) return mix([5, 8, 20], [34, 26, 88], t / 0.34);\n    if (t < 0.68) return mix([34, 26, 88], [255, 115, 74], (t - 0.34) / 0.34);\n    return mix([255, 115, 74], [255, 246, 224], (t - 0.68) / 0.32);\n  }\n\n  function draw() {\n    var w = canvas.clientWidth, h = canvas.clientHeight;\n    if (!w || !h) return;\n    var freq = Number(freqEl.value);\n    var phase = Number(phaseEl.value);\n    var sepFrac = Number(sepEl.value);\n    var offW = 220;\n    var offH = Math.max(90, Math.round((offW * h) / w));\n    if (fieldCanvas.width !== offW || fieldCanvas.height !== offH) {\n      fieldCanvas.width = offW;\n      fieldCanvas.height = offH;\n    }\n    var image = fieldCtx.createImageData(offW, offH);\n    var data = image.data;\n    var cx = offW / 2, cy = offH / 2;\n    var sepPx = sepFrac * offW;\n    var half = sepPx / 2;\n    var wavelength = 70 / freq;\n    var k = (Math.PI * 2) / wavelength;\n    var idx = 0;\n    for (var y = 0; y < offH; y += 1) {\n      var dy = y - cy;\n      for (var x = 0; x < offW; x += 1) {\n        var dx = x - cx;\n        var r1 = Math.sqrt((dx + half) * (dx + half) + dy * dy);\n        var r2 = Math.sqrt((dx - half) * (dx - half) + dy * dy);\n        var c = Math.cos(0.5 * (k * (r1 - r2) - phase));\n        var intensity = c * c;\n        var col = palette(intensity);\n        data[idx] = col[0]; data[idx + 1] = col[1]; data[idx + 2] = col[2]; data[idx + 3] = 255;\n        idx += 4;\n      }\n    }\n    fieldCtx.putImageData(image, 0, 0);\n\n    ctx.clearRect(0, 0, w, h);\n    ctx.imageSmoothingEnabled = true;\n    ctx.drawImage(fieldCanvas, 0, 0, w, h);\n\n    ctx.save();\n    ctx.fillStyle = \"rgba(5,7,12,.68)\";\n    ctx.fillRect(7, 7, 164, 19);\n    ctx.fillStyle = \"rgba(255,255,255,.7)\";\n    ctx.font = \"9px ui-monospace, monospace\";\n    ctx.textBaseline = \"middle\";\n    ctx.textAlign = \"left\";\n    ctx.fillText(\"亮 = 加强   暗 = 相消\", 13, 17);\n    ctx.restore();\n\n    var sx1 = w / 2 - (sepFrac * w) / 2;\n    var sx2 = w / 2 + (sepFrac * w) / 2;\n    var sy = h / 2;\n    [sx1, sx2].forEach(function (sx, i) {\n      ctx.beginPath();\n      ctx.arc(sx, sy, 4, 0, Math.PI * 2);\n      ctx.fillStyle = \"#fff5e8\";\n      ctx.fill();\n      ctx.lineWidth = 1.4;\n      ctx.strokeStyle = \"rgba(5,7,12,.8)\";\n      ctx.stroke();\n      ctx.fillStyle = \"rgba(255,255,255,.78)\";\n      ctx.font = \"8px ui-monospace, monospace\";\n      ctx.textAlign = \"center\";\n      ctx.textBaseline = \"bottom\";\n      ctx.fillText(\"S\" + (i + 1), sx, sy - 6);\n    });\n\n    var centerIntensity = Math.cos(phase / 2) * Math.cos(phase / 2);\n    var centerText = centerIntensity > 0.62 ? \"中央：加强\" : centerIntensity < 0.38 ? \"中央：相消\" : \"中央：中间\";\n    centerChip.textContent = centerText;\n    freqOut.textContent = freq.toFixed(2) + \"×\";\n    phaseOut.textContent = Math.round((phase * 180) / Math.PI) + \"°\";\n    sepOut.textContent = Math.round(sepFrac * 100) + \"%\";\n    post(\"readout\", { items: [\n      { label: \"频率\", value: freq.toFixed(2) + \"×\" },\n      { label: \"相位差\", value: Math.round((phase * 180) / Math.PI) + \"°\" },\n      { label: \"间距\", value: Math.round(sepFrac * 100) + \"%\" },\n      { label: \"中央\", value: centerIntensity > 0.62 ? \"加强\" : centerIntensity < 0.38 ? \"相消\" : \"中间\" }\n    ] });\n  }\n\n  function requestDraw() {\n    if (queued) return;\n    queued = requestAnimationFrame(function () { queued = 0; draw(); });\n  }\n\n  function reset() {\n    freqEl.value = \"1.5\";\n    phaseEl.value = \"0.6\";\n    sepEl.value = \"0.5\";\n    draw();\n  }\n\n  [freqEl, phaseEl, sepEl].forEach(function (input) { input.addEventListener(\"input\", requestDraw); });\n  window.addEventListener(\"message\", function (event) {\n    var data = event.data;\n    if (!data || data.source !== \"simtok-host\") return;\n    if (data.type === \"seed\") { draw(); }\n    if (data.type === \"pause\") { paused = Boolean(data.paused); }\n    if (data.type === \"reset\") { reset(); }\n  });\n  if (typeof ResizeObserver !== \"undefined\") new ResizeObserver(fit).observe(canvas);\n  window.addEventListener(\"resize\", fit);\n  draw();\n  post(\"ready\");\n})();\n</script>\n</body>\n</html>\n"
+  },
+  "meta": {
+    "author": {
+      "name": "SimTok 内置卡组"
+    },
+    "license": "CC BY 4.0",
+    "ai": {
+      "generated": false
+    },
+    "reviewedBy": "SimTok 内容组",
+    "reviewedAt": "2026-12-25",
+    "createdAt": 1798156800000,
+    "exportable": true
+  }
+}

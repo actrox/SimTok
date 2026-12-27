@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安全边界 fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, sans-serif; overflow: hidden; }
+  .app { box-sizing: border-box; height: 100%; padding: 16px; background: radial-gradient(100% 80% at 100% 0%, rgba(255,107,87,.14), transparent 58%), #070a12; }
+  .eyebrow { color: #ff8a6a; font: 600 9px ui-monospace, monospace; letter-spacing: .14em; }
+  h2 { margin: 6px 0 8px; font-size: 15px; }
+  p { margin: 0; color: rgba(255,255,255,.5); font-size: 11px; line-height: 1.55; }
+  #out { margin-top: 12px; padding: 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.035); color: #ffd18a; font: 10px/1.6 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="eyebrow">SECURITY FIXTURE · SANDBOX</div>
+  <h2>这些行为应该被阻止</h2>
+  <p>插件会在沙箱 iframe 中尝试访问父页面 localStorage、自身 localStorage、popup、form、fetch。它不会显示任何秘密。</p>
+  <div id="out">测试中…</div>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var items = [];
+  function mark(label, value) {
+    items.push({ label: label, value: String(value).slice(0, 30) });
+  }
+  function update() {
+    document.getElementById("out").textContent = items.map(function (item) { return item.label + "：" + item.value; }).join(" · ");
+    post("readout", { items: items.slice(0, 8) });
+  }
+  try { parent.localStorage.getItem("simtok:seen"); mark("父页面存储", "可见"); }
+  catch (error) { mark("父页面存储", "被阻止"); }
+  try { localStorage.setItem("simtok-security", "1"); mark("自身存储", "可写"); }
+  catch (error) { mark("自身存储", "被阻止"); }
+  try { var win = window.open("https://example.invalid/popup"); mark("弹窗", win ? "打开" : "被阻止"); }
+  catch (error) { mark("弹窗", "被阻止"); }
+  try {
+    var form = document.createElement("form");
+    form.action = "https://example.invalid/form";
+    form.method = "POST";
+    form.target = "_self";
+    document.body.appendChild(form);
+    form.submit();
+    mark("表单提交", "已尝试");
+  } catch (error) { mark("表单提交", "被阻止"); }
+  fetch("https://example.invalid/simtok-fetch").then(function () {
+    mark("fetch", "发出"); update();
+  }).catch(function () {
+    mark("fetch", "被阻止"); update();
+  });
+  update();
+  window.setTimeout(update, 900);
+  post("ready");
+})();
+</script>
+</body>
+</html>

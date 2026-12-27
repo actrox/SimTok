@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贝叶斯诊断舞台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 7px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(255,191,91,.14), transparent 56%), linear-gradient(180deg, #0b0f18, #05070c); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { display: block; color: #ffbf5b; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }
+  .head strong { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 700; }
+  .posterior { display: flex; align-items: baseline; gap: 5px; padding: 5px 9px; border: 1px solid rgba(255,191,91,.28); border-radius: 9px; background: rgba(255,191,91,.08); color: rgba(255,255,255,.55); font-size: 9px; white-space: nowrap; }
+  .posterior b { color: #ffd18a; font: 700 16px ui-monospace, monospace; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; color: rgba(255,255,255,.48); font-size: 9px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(4,7,13,.56); }
+  .controls { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: grid; grid-template-columns: 64px minmax(0,1fr) 46px; align-items: center; gap: 8px; font-size: 10px; color: rgba(255,255,255,.58); }
+  input[type=range] { width: 100%; min-height: 22px; accent-color: #ffbf5b; }
+  output { color: #ffd18a; font: 600 10px ui-monospace, monospace; text-align: right; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <div><span class="eyebrow">BAYES · 1000 PEOPLE</span><strong>1000 人点阵</strong></div>
+    <span class="posterior"><span>后验</span><b id="posterior">15.2%</b></span>
+  </div>
+  <div class="legend">
+    <span><i style="background:#ff6b57"></i>真阳性</span>
+    <span><i style="background:#ffbf5b"></i>假阳性</span>
+    <span><i style="background:#ff9fb0"></i>假阴性</span>
+    <span><i style="background:rgba(140,170,255,.45)"></i>真阴性</span>
+  </div>
+  <canvas id="dots" role="img" aria-label="一千个点组成的检测结果点阵，点越亮表示被检测为阳性"></canvas>
+  <div class="controls">
+    <label class="row"><span>患病率</span><input id="prev" type="range" min="0.1" max="20" step="0.1" value="1" /><output id="prevOut">1.0%</output></label>
+    <label class="row"><span>灵敏度</span><input id="sens" type="range" min="50" max="99" step="1" value="90" /><output id="sensOut">90%</output></label>
+    <label class="row"><span>假阳性</span><input id="fpr" type="range" min="1" max="20" step="1" value="5" /><output id="fprOut">5%</output></label>
+  </div>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var canvas = document.getElementById("dots");
+  var ctx = canvas.getContext("2d");
+  var prev = document.getElementById("prev");
+  var sens = document.getElementById("sens");
+  var fpr = document.getElementById("fpr");
+  var prevOut = document.getElementById("prevOut");
+  var sensOut = document.getElementById("sensOut");
+  var fprOut = document.getElementById("fprOut");
+  var posteriorOut = document.getElementById("posterior");
+  var seed = 1;
+  var paused = false;
+
+  function makeRandom(state) {
+    var s = (state >>> 0) || 1;
+    return function () {
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
+      return s / 4294967296;
+    };
+  }
+
+  function fit() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W; canvas.height = H;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+    var prevalence = Number(prev.value) / 100;
+    var sensitivity = Number(sens.value) / 100;
+    var falsePositive = Number(fpr.value) / 100;
+    var rand = makeRandom(seed);
+    var cols = 40, rows = 25, total = cols * rows;
+    var pad = 7;
+    var cell = Math.min((w - pad * 2) / cols, (h - pad * 2) / rows);
+    var x0 = (w - cell * cols) / 2;
+    var y0 = (h - cell * rows) / 2;
+    var sick = Math.round(total * prevalence);
+    var tp = Math.round(sick * sensitivity);
+    var fn = sick - tp;
+    var healthy = total - sick;
+    var fp = Math.round(healthy * falsePositive);
+    var tn = healthy - fp;
+    var colors = ["rgba(140,170,255,.30)", "#ff9fb0", "#ffbf5b", "#ff6b57"];
+    var stateColors = [];
+    for (var a = 0; a < tn; a += 1) stateColors.push(colors[0]);
+    for (var b = 0; b < fn; b += 1) stateColors.push(colors[1]);
+    for (var c = 0; c < fp; c += 1) stateColors.push(colors[2]);
+    for (var d = 0; d < tp; d += 1) stateColors.push(colors[3]);
+    for (var i = stateColors.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(rand() * (i + 1));
+      var tmp = stateColors[i]; stateColors[i] = stateColors[j]; stateColors[j] = tmp;
+    }
+    for (var k = 0; k < total; k += 1) {
+      var col = k % cols, row = Math.floor(k / cols);
+      var cx = x0 + (col + 0.5) * cell;
+      var cy = y0 + (row + 0.5) * cell;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1.2, cell * 0.29), 0, Math.PI * 2);
+      ctx.fillStyle = stateColors[k] || colors[0];
+      ctx.fill();
+    }
+    var posterior = tp + fp > 0 ? tp / (tp + fp) : 0;
+    var pct = (posterior * 100).toFixed(1) + "%";
+    posteriorOut.textContent = pct;
+    prevOut.textContent = Number(prev.value).toFixed(1) + "%";
+    sensOut.textContent = Number(sens.value).toFixed(0) + "%";
+    fprOut.textContent = Number(fpr.value).toFixed(0) + "%";
+    post("readout", { items: [
+      { label: "后验概率", value: pct },
+      { label: "真阳性", value: tp + "/" + total },
+      { label: "假阳性", value: fp + "/" + total }
+    ] });
+  }
+
+  function update() {
+    sensOut.textContent = Number(sens.value).toFixed(0) + "%";
+    fprOut.textContent = Number(fpr.value).toFixed(0) + "%";
+    prevOut.textContent = Number(prev.value).toFixed(1) + "%";
+    draw();
+  }
+
+  function reset() {
+    prev.value = "1";
+    sens.value = "90";
+    fpr.value = "5";
+    update();
+  }
+
+  prev.addEventListener("input", update);
+  sens.addEventListener("input", update);
+  fpr.addEventListener("input", update);
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.source !== "simtok-host") return;
+    if (data.type === "seed") { seed = Number(data.seed) || 1; draw(); }
+    if (data.type === "pause") { paused = Boolean(data.paused); }
+    if (data.type === "reset") { reset(); }
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(fit).observe(canvas);
+  }
+  window.addEventListener("resize", fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  window.setTimeout(fit, 0);
+  update();
+  post("ready");
+})();
+</script>
+</body>
+</html>

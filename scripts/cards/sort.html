@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排序算法舞台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 5px; padding: 10px 12px 9px; background: radial-gradient(100% 80% at 100% 0%, rgba(115,230,165,.13), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { display: block; color: #73e6a5; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }
+  #status { color: rgba(255,255,255,.48); font-size: 9px; white-space: nowrap; }
+  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 11px; background: rgba(4,7,13,.56); }
+  .controls { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; align-items: center; gap: 7px; color: rgba(255,255,255,.52); font-size: 9.5px; }
+  .row label { display: flex; align-items: center; gap: 5px; }
+  select { min-height: 27px; padding: 0 6px; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; background: #10151f; color: #fff; font-size: 9.5px; }
+  input[type=range] { width: 74px; min-height: 22px; accent-color: #73e6a5; }
+  output { color: #9df3c2; font: 600 9px ui-monospace, monospace; }
+  .count { margin-left: auto; font-family: ui-monospace, monospace; font-size: 9px; color: rgba(255,255,255,.42); white-space: nowrap; }
+  .count b { color: #ffd18a; }
+  .actions { display: flex; gap: 6px; }
+  .actions button { flex: 1; min-height: 31px; border: 1px solid rgba(255,255,255,.11); border-radius: 9px; background: rgba(255,255,255,.035); color: rgba(255,255,255,.66); font-size: 10px; font-weight: 600; }
+  .actions button:hover:not(:disabled) { border-color: rgba(115,230,165,.4); background: rgba(115,230,165,.08); color: #fff; }
+  .actions button:disabled { opacity: .32; }
+  .actions button.is-playing { border-color: rgba(255,191,91,.4); background: rgba(255,191,91,.1); color: #ffd18a; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <span class="eyebrow">SORTING · STEP BY STEP</span>
+    <span id="status" role="status">就绪</span>
+  </div>
+  <canvas id="plot" role="img" aria-label="排序柱状图：高亮当前比较或交换的元素"></canvas>
+  <div class="controls">
+    <div class="row">
+      <label>算法 <select id="algo" aria-label="排序算法"><option value="bubble">冒泡</option><option value="insertion">插入</option><option value="selection">选择</option><option value="quick">快速</option></select></label>
+      <span class="count">比较 <b id="comp">0</b> · 交换 <b id="swap">0</b></span>
+    </div>
+    <div class="row">
+      <label>数量 <input id="n" type="range" min="8" max="32" step="1" value="16" aria-label="元素数量" /><output id="nOut">16</output></label>
+      <label>速度 <input id="speed" type="range" min="1" max="10" step="1" value="4" aria-label="播放速度" /><output id="speedOut">4×</output></label>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="button" id="step">步进</button>
+    <button type="button" id="play">播放</button>
+    <button type="button" id="reset">重置</button>
+  </div>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var canvas = document.getElementById("plot");
+  var ctx = canvas.getContext("2d");
+  var algoEl = document.getElementById("algo");
+  var nEl = document.getElementById("n");
+  var nOut = document.getElementById("nOut");
+  var speedEl = document.getElementById("speed");
+  var speedOut = document.getElementById("speedOut");
+  var compEl = document.getElementById("comp");
+  var swapEl = document.getElementById("swap");
+  var statusEl = document.getElementById("status");
+  var stepBtn = document.getElementById("step");
+  var playBtn = document.getElementById("play");
+  var resetBtn = document.getElementById("reset");
+  var seed = 1;
+  var rngState = 1;
+  var paused = false;
+  var initial = [];
+  var steps = [];
+  var index = 0;
+  var finished = false;
+  var playing = false;
+  var raf = 0;
+  var lastTs = 0;
+  var acc = 0;
+
+  function seedRng() { rngState = (seed >>> 0) || 1; }
+  function rand() {
+    rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5; rngState >>>= 0;
+    return rngState / 4294967296;
+  }
+
+  function makeInitial(n) {
+    var arr = [];
+    for (var i = 1; i <= n; i += 1) arr.push(i);
+    for (var j = arr.length - 1; j > 0; j -= 1) {
+      var k = Math.floor(rand() * (j + 1));
+      var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
+    }
+    return arr;
+  }
+
+  function snapshot(a, hi, label, comp, swp, list) {
+    list.push({ a: a.slice(), hi: hi, label: label, comp: comp, swp: swp });
+  }
+
+  function buildSteps(algo) {
+    var a = initial.slice();
+    var list = [];
+    var comp = 0;
+    var swp = 0;
+    function compare(i, j) { comp += 1; snapshot(a, [i, j], "比较", comp, swp, list); }
+    function swap(i, j) {
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+      swp += 1;
+      snapshot(a, [i, j], "交换", comp, swp, list);
+    }
+    if (algo === "bubble") {
+      for (var i = 0; i < a.length; i += 1) {
+        for (var j = 0; j < a.length - 1 - i; j += 1) {
+          compare(j, j + 1);
+          if (a[j] > a[j + 1]) swap(j, j + 1);
+        }
+      }
+    } else if (algo === "insertion") {
+      for (var x = 1; x < a.length; x += 1) {
+        var key = a[x];
+        var y = x - 1;
+        while (y >= 0) {
+          comp += 1;
+          snapshot(a, [y, x], "比较", comp, swp, list);
+          if (a[y] <= key) break;
+          a[y + 1] = a[y];
+          swp += 1;
+          snapshot(a, [y, y + 1], "移动", comp, swp, list);
+          y -= 1;
+        }
+        a[y + 1] = key;
+        snapshot(a, [y + 1], "放入", comp, swp, list);
+      }
+    } else if (algo === "selection") {
+      for (var s = 0; s < a.length - 1; s += 1) {
+        var min = s;
+        for (var t = s + 1; t < a.length; t += 1) {
+          compare(t, min);
+          if (a[t] < a[min]) min = t;
+        }
+        if (min !== s) swap(s, min);
+      }
+    } else {
+      (function quick(lo, hi) {
+        if (lo >= hi) return;
+        var pivot = a[hi];
+        var p = lo;
+        for (var q = lo; q < hi; q += 1) {
+          compare(q, hi);
+          if (a[q] < pivot) {
+            if (p !== q) swap(p, q);
+            p += 1;
+          }
+        }
+        if (p !== hi) swap(p, hi);
+        quick(lo, p - 1);
+        quick(p + 1, hi);
+      })(0, a.length - 1);
+    }
+    return list;
+  }
+
+  function currentArray() {
+    if (index === 0) return initial;
+    return steps[index - 1].a;
+  }
+  function currentStep() {
+    if (index === 0) return null;
+    return steps[index - 1];
+  }
+
+  function fit() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+    var arr = currentArray();
+    var max = arr.length || 1;
+    var left = 8, right = 8, top = 8, bottom = 14;
+    var plotW = Math.max(1, w - left - right);
+    var plotH = Math.max(1, h - top - bottom);
+    ctx.strokeStyle = "rgba(255,255,255,.06)";
+    ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g += 1) {
+      var y = top + (plotH * g) / 4;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke();
+    }
+    var step = currentStep();
+    var hi = step ? step.hi : [];
+    var barSlot = plotW / max;
+    var gap = Math.max(1, barSlot * 0.18);
+    for (var i = 0; i < arr.length; i += 1) {
+      var barH = (arr[i] / max) * plotH;
+      var x = left + i * barSlot + gap / 2;
+      var bw = Math.max(1, barSlot - gap);
+      var isHi = hi.indexOf(i) >= 0;
+      if (finished) ctx.fillStyle = "rgba(115,230,165,.86)";
+      else if (isHi) ctx.fillStyle = step && step.label === "交换" ? "#ff6b57" : step && step.label === "移动" ? "#ff6b57" : "#ffbf5b";
+      else ctx.fillStyle = "rgba(115,230,165,.5)";
+      ctx.fillRect(x, top + plotH - barH, bw, barH);
+    }
+    ctx.fillStyle = "rgba(255,255,255,.28)";
+    ctx.font = "8px ui-monospace, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("1", left, top + plotH + 3);
+    ctx.textAlign = "right";
+    ctx.fillText(String(max), left + plotW, top + plotH + 3);
+  }
+
+  function render() {
+    var step = currentStep();
+    compEl.textContent = String(step ? step.comp : 0);
+    swapEl.textContent = String(step ? step.swp : 0);
+    if (finished) statusEl.textContent = "完成 · 已排序";
+    else if (index === 0) statusEl.textContent = "就绪";
+    else statusEl.textContent = "第 " + index + " / " + steps.length + " 步";
+    stepBtn.disabled = finished || steps.length === 0;
+    playBtn.textContent = playing ? "暂停" : finished ? "重播" : "播放";
+    playBtn.classList.toggle("is-playing", playing);
+    draw();
+    post("readout", { items: [
+      { label: "比较次数", value: String(step ? step.comp : 0) },
+      { label: "交换次数", value: String(step ? step.swp : 0) },
+      { label: "进度", value: index + "/" + steps.length },
+      { label: "状态", value: finished ? "已排序" : index === 0 ? "就绪" : playing ? "播放中" : "暂停" }
+    ] });
+  }
+
+  function applyNext() {
+    if (finished || steps.length === 0) return false;
+    index += 1;
+    if (index >= steps.length) { finished = true; playing = false; }
+    render();
+    return true;
+  }
+
+  function frame(ts) {
+    raf = 0;
+    if (!playing || paused || document.hidden) return;
+    if (!lastTs) lastTs = ts;
+    var delta = ts - lastTs;
+    lastTs = ts;
+    acc += delta;
+    var delay = 420 / Math.max(1, Number(speedEl.value));
+    if (acc >= delay) {
+      acc = 0;
+      applyNext();
+    }
+    if (playing && !paused && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+
+  function startPlay() {
+    if (finished) resetCurrent();
+    playing = true;
+    lastTs = 0;
+    acc = 0;
+    render();
+    if (!paused && !raf) raf = requestAnimationFrame(frame);
+  }
+
+  function stopPlay() {
+    playing = false;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    render();
+  }
+
+  function resetCurrent() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    playing = false;
+    finished = false;
+    index = 0;
+    steps = buildSteps(algoEl.value);
+    render();
+  }
+
+  function rebuildAll() {
+    seedRng();
+    nOut.textContent = nEl.value;
+    speedOut.textContent = speedEl.value + "×";
+    initial = makeInitial(Number(nEl.value));
+    resetCurrent();
+  }
+
+  function resetDefaults() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    playing = false;
+    seedRng();
+    algoEl.value = "bubble";
+    nEl.value = "16";
+    speedEl.value = "4";
+    nOut.textContent = "16";
+    speedOut.textContent = "4×";
+    initial = makeInitial(16);
+    resetCurrent();
+  }
+
+  stepBtn.addEventListener("click", function () {
+    if (playing) stopPlay();
+    applyNext();
+  });
+  playBtn.addEventListener("click", function () {
+    if (playing) stopPlay(); else startPlay();
+  });
+  resetBtn.addEventListener("click", resetCurrent);
+  algoEl.addEventListener("change", function () { if (playing) stopPlay(); resetCurrent(); });
+  nEl.addEventListener("input", rebuildAll);
+  speedEl.addEventListener("input", function () {
+    speedOut.textContent = speedEl.value + "×";
+    lastTs = 0;
+    acc = 0;
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    } else if (playing && !paused) {
+      lastTs = 0;
+      acc = 0;
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
+  });
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.source !== "simtok-host") return;
+    if (data.type === "seed") { seed = Number(data.seed) || 1; resetDefaults(); }
+    if (data.type === "pause") {
+      paused = Boolean(data.paused);
+      if (paused) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (playing) {
+        lastTs = 0;
+        acc = 0;
+        if (!raf) raf = requestAnimationFrame(frame);
+      }
+    }
+    if (data.type === "reset") { resetDefaults(); }
+  });
+
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(canvas);
+  window.addEventListener("resize", fit);
+  nOut.textContent = nEl.value;
+  speedOut.textContent = speedEl.value + "×";
+  initial = makeInitial(Number(nEl.value));
+  resetCurrent();
+  post("ready");
+})();
+</script>
+</body>
+</html>

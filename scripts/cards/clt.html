@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中心极限定理舞台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 7px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(255,191,91,.13), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { display: block; color: #ffbf5b; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }
+  .meta { color: rgba(255,255,255,.35); font: 8.5px ui-monospace, monospace; white-space: nowrap; }
+  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(4,7,13,.56); }
+  .controls { display: flex; flex-direction: column; gap: 5px; }
+  .row { display: grid; grid-template-columns: 66px minmax(0,1fr) 46px; align-items: center; gap: 8px; color: rgba(255,255,255,.56); font-size: 10px; }
+  select { width: 100%; min-height: 28px; padding: 0 7px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #10151f; color: #fff; font-size: 10px; }
+  input[type=range] { width: 100%; min-height: 22px; accent-color: #ffbf5b; }
+  output { color: #ffd18a; font: 600 10px ui-monospace, monospace; text-align: right; }
+  .buttons { display: flex; gap: 6px; }
+  .buttons button { flex: 1; min-height: 31px; border: 1px solid rgba(255,191,91,.3); border-radius: 9px; background: rgba(255,191,91,.09); color: #ffd18a; font-size: 10px; font-weight: 650; }
+  .buttons button + button { flex: 0 0 64px; border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.035); color: rgba(255,255,255,.55); }
+  .buttons button:hover { filter: brightness(1.1); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <span class="eyebrow">CENTRAL LIMIT THEOREM</span>
+    <span class="meta" id="meta">均匀 · n=5 · 0 组</span>
+  </div>
+  <canvas id="plot" role="img" aria-label="样本均值的直方图与理论正态曲线"></canvas>
+  <div class="controls">
+    <label class="row"><span>分布</span>
+      <select id="dist" aria-label="原始分布">
+        <option value="uniform">均匀 U(0,1)</option>
+        <option value="dice">掷骰子 1–6</option>
+        <option value="exp">指数 Exp(1)</option>
+      </select>
+      <span></span>
+    </label>
+    <label class="row"><span>每组 n</span><input id="n" type="range" min="1" max="50" step="1" value="5" /><output id="nOut">5</output></label>
+    <div class="buttons">
+      <button type="button" id="sample">再抽 200 组</button>
+      <button type="button" id="clear">清空</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var canvas = document.getElementById("plot");
+  var ctx = canvas.getContext("2d");
+  var distEl = document.getElementById("dist");
+  var nEl = document.getElementById("n");
+  var nOut = document.getElementById("nOut");
+  var metaEl = document.getElementById("meta");
+  var sampleBtn = document.getElementById("sample");
+  var clearBtn = document.getElementById("clear");
+  var seed = 1;
+  var rngState = 1;
+  var paused = false;
+  var samples = [];
+  var specs = {
+    uniform: { label: "均匀", min: 0, max: 1, mu: 0.5, variance: 1 / 12 },
+    dice: { label: "骰子", min: 1, max: 6, mu: 3.5, variance: 35 / 12 },
+    exp: { label: "指数", min: 0, max: 4, mu: 1, variance: 1 }
+  };
+
+  function seedRng() { rngState = (seed >>> 0) || 1; }
+  function rand() {
+    rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5; rngState >>>= 0;
+    return rngState / 4294967296;
+  }
+  function drawValue() {
+    var kind = distEl.value;
+    if (kind === "uniform") return rand();
+    if (kind === "dice") return Math.floor(rand() * 6) + 1;
+    return -Math.log(Math.max(1e-9, 1 - rand()));
+  }
+
+  function fit() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W; canvas.height = H;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function normalPdf(x, mu, variance) {
+    if (variance <= 0) return 0;
+    return Math.exp(-((x - mu) * (x - mu)) / (2 * variance)) / Math.sqrt(2 * Math.PI * variance);
+  }
+
+  function updateMeta() {
+    var spec = specs[distEl.value];
+    metaEl.textContent = spec.label + " · n=" + nEl.value + " · " + samples.length + " 组";
+    nOut.textContent = nEl.value;
+  }
+
+  function postReadout() {
+    var spec = specs[distEl.value];
+    var mean = null, sd = null;
+    if (samples.length > 1) {
+      var sum = 0, sumSq = 0;
+      for (var i = 0; i < samples.length; i += 1) { sum += samples[i]; sumSq += samples[i] * samples[i]; }
+      mean = sum / samples.length;
+      var variance = Math.max(0, sumSq / samples.length - mean * mean);
+      sd = Math.sqrt(variance);
+    } else if (samples.length === 1) {
+      mean = samples[0];
+      sd = 0;
+    }
+    post("readout", { items: [
+      { label: "样本均值", value: mean === null ? "—" : mean.toFixed(3) },
+      { label: "经验标准差", value: sd === null ? "—" : sd.toFixed(3) },
+      { label: "样本组数", value: String(samples.length) },
+      { label: "理论 σ/√n", value: Math.sqrt(spec.variance / Math.max(1, Number(nEl.value))).toFixed(3) }
+    ] });
+  }
+
+  function draw() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+    var spec = specs[distEl.value];
+    var n = Math.max(1, Number(nEl.value));
+    var left = 26, right = 10, top = 10, bottom = 21;
+    var plotW = Math.max(1, w - left - right);
+    var plotH = Math.max(1, h - top - bottom);
+    var xMin = spec.min, xMax = spec.max, bins = 32;
+    var binW = (xMax - xMin) / bins;
+    var colorGrid = "rgba(255,255,255,.07)";
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = colorGrid;
+    for (var gy = 0; gy <= 4; gy += 1) {
+      var y = top + (plotH * gy) / 4;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, top + plotH); ctx.lineTo(left + plotW, top + plotH); ctx.stroke();
+
+    ctx.fillStyle = "rgba(255,255,255,.32)";
+    ctx.font = "9px ui-monospace, monospace";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillText(xMin.toFixed(1), left, top + plotH + 5);
+    ctx.textAlign = "right";
+    ctx.fillText(xMax.toFixed(1), left + plotW, top + plotH + 5);
+
+    if (samples.length === 0) {
+      ctx.fillStyle = "rgba(255,255,255,.38)";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText("点“再抽 200 组”，观察样本均值分布", left + plotW / 2, top + plotH / 2 - 6);
+      ctx.fillStyle = "rgba(255,255,255,.25)";
+      ctx.font = "9px system-ui, sans-serif";
+      ctx.fillText("柱 = 抽样结果，线 = 理论正态近似", left + plotW / 2, top + plotH / 2 + 12);
+      return;
+    }
+
+    var counts = new Array(bins).fill(0);
+    for (var i = 0; i < samples.length; i += 1) {
+      var value = samples[i];
+      var idx = Math.floor((value - xMin) / binW);
+      if (idx < 0) idx = 0;
+      if (idx >= bins) idx = bins - 1;
+      counts[idx] += 1;
+    }
+    var total = samples.length;
+    var empiricalMax = 0;
+    for (var b = 0; b < bins; b += 1) {
+      var density = counts[b] / (total * binW);
+      if (density > empiricalMax) empiricalMax = density;
+    }
+    var variance = spec.variance / n;
+    var normalMax = normalPdf(spec.mu, spec.mu, variance);
+    var maxY = Math.max(empiricalMax, normalMax, 0.001) * 1.18;
+
+    for (var b2 = 0; b2 < bins; b2 += 1) {
+      if (counts[b2] === 0) continue;
+      var barDensity = counts[b2] / (total * binW);
+      var barH = (barDensity / maxY) * plotH;
+      var bx = left + ((b2 * binW) / (xMax - xMin)) * plotW;
+      var bw = Math.max(1, (binW / (xMax - xMin)) * plotW - 1);
+      ctx.fillStyle = "rgba(255,191,91,.58)";
+      ctx.fillRect(bx + 0.5, top + plotH - barH, bw, barH);
+    }
+
+    ctx.beginPath();
+    var steps = 140;
+    for (var s = 0; s <= steps; s += 1) {
+      var xNow = xMin + ((xMax - xMin) * s) / steps;
+      var yNow = normalPdf(xNow, spec.mu, variance);
+      var px = left + (s / steps) * plotW;
+      var py = top + plotH - (yNow / maxY) * plotH;
+      if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = "#73e6a5";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(255,255,255,.42)";
+    ctx.font = "8.5px ui-monospace, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("n=" + n + " · 理论 N(" + spec.mu.toFixed(1) + ", " + variance.toFixed(3) + ")", left + 4, top + 4);
+  }
+
+  function addSamples(count) {
+    var n = Math.max(1, Number(nEl.value));
+    for (var g = 0; g < count; g += 1) {
+      var sum = 0;
+      for (var j = 0; j < n; j += 1) sum += drawValue();
+      samples.push(sum / n);
+    }
+    updateMeta();
+    draw();
+    postReadout();
+  }
+
+  function clearSamples() {
+    samples = [];
+    updateMeta();
+    draw();
+    postReadout();
+  }
+
+  function reset() {
+    seedRng();
+    distEl.value = "uniform";
+    nEl.value = "5";
+    clearSamples();
+  }
+
+  function onConfigChange() {
+    seedRng();
+    clearSamples();
+  }
+
+  sampleBtn.addEventListener("click", function () { addSamples(200); });
+  clearBtn.addEventListener("click", clearSamples);
+  distEl.addEventListener("change", onConfigChange);
+  nEl.addEventListener("input", onConfigChange);
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.source !== "simtok-host") return;
+    if (data.type === "seed") { seed = Number(data.seed) || 1; seedRng(); clearSamples(); }
+    if (data.type === "pause") { paused = Boolean(data.paused); }
+    if (data.type === "reset") { reset(); }
+  });
+
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(canvas);
+  window.addEventListener("resize", fit);
+  updateMeta();
+  draw();
+  postReadout();
+  post("ready");
+})();
+</script>
+</body>
+</html>

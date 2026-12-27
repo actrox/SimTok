@@ -1,0 +1,58 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "simtok.linear-transform",
+  "version": 1,
+  "title": "矩阵把网格拉成了什么？",
+  "subtitle": "拖动 2×2 矩阵的四个数，看单位正方形和行列式",
+  "category": "math",
+  "tags": [
+    "linear-algebra",
+    "matrix",
+    "determinant"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "拖动 a、b、c、d，观察单位正方形面积和网格形状",
+  "prediction": {
+    "question": "当行列式为 0 时，单位正方形的面积缩放是多少？",
+    "options": [
+      "1",
+      "0",
+      "取决于矩阵",
+      "无限大"
+    ],
+    "answerIndex": 1
+  },
+  "explanation": {
+    "headline": "行列式的绝对值，就是面积缩放倍数。",
+    "body": "2×2 矩阵把平面上的每个点 (x,y) 送到 (ax+by, cx+dy)。原来的单位正方形被送到一个平行四边形，行列式 ad−bc 的绝对值就是它的面积。\n\n行列式为 0 时，平面被压到一条线或一个点上，面积变成 0，矩阵不可逆。行列式为负时，方向会被翻转。\n\n列向量 (a,c) 和 (b,d) 是变换后的两个基向量；它们围成的平行四边形就是单位正方形的新样子。",
+    "takeaway": "det = 有向面积缩放；|det| = 面积，符号 = 是否翻转。",
+    "tryThis": "把矩阵设成剪切 [[1,1],[0,1]]，观察面积为什么不变。",
+    "sources": [
+      {
+        "title": "线性代数：矩阵、行列式与线性变换"
+      },
+      {
+        "title": "SimTok 内置卡：网格与单位正方形"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>线性变换舞台</title>\n<style>\n  :root { color-scheme: dark; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, \"PingFang SC\", \"Microsoft YaHei\", sans-serif; overflow: hidden; }\n  .app { display: flex; flex-direction: column; height: 100%; gap: 6px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(101,216,255,.13), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }\n  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n  .eyebrow { display: block; color: #65d8ff; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }\n  .det-chip { padding: 4px 8px; border: 1px solid rgba(101,216,255,.25); border-radius: 8px; background: rgba(101,216,255,.07); color: #a7e7ff; font: 600 11px ui-monospace, monospace; }\n  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(4,7,13,.56); }\n  .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }\n  .cell { display: grid; grid-template-columns: 16px minmax(0,1fr) 33px; align-items: center; gap: 5px; color: rgba(255,255,255,.54); font-size: 9.5px; }\n  .cell span { color: #ffcf80; font: 600 10px ui-monospace, monospace; }\n  input[type=range] { width: 100%; min-height: 22px; accent-color: #65d8ff; }\n  output { color: #a7e7ff; font: 600 9.5px ui-monospace, monospace; text-align: right; }\n  .presets { display: flex; gap: 5px; }\n  .presets button { flex: 1; min-height: 27px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(255,255,255,.035); color: rgba(255,255,255,.52); font-size: 9px; }\n  .presets button:hover { border-color: rgba(101,216,255,.35); background: rgba(101,216,255,.07); color: #fff; }\n  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <div class=\"head\">\n    <span class=\"eyebrow\">2×2 MATRIX · GRID MAP</span>\n    <span class=\"det-chip\" id=\"detChip\">det = 1.00</span>\n  </div>\n  <canvas id=\"plot\" role=\"img\" aria-label=\"矩阵变换后的网格、单位正方形和基向量\"></canvas>\n  <div class=\"matrix\">\n    <label class=\"cell\"><span>a</span><input id=\"a\" type=\"range\" min=\"-2\" max=\"2\" step=\"0.1\" value=\"1\" aria-label=\"矩阵 a\" /><output id=\"aOut\">1.0</output></label>\n    <label class=\"cell\"><span>b</span><input id=\"b\" type=\"range\" min=\"-2\" max=\"2\" step=\"0.1\" value=\"0\" aria-label=\"矩阵 b\" /><output id=\"bOut\">0.0</output></label>\n    <label class=\"cell\"><span>c</span><input id=\"c\" type=\"range\" min=\"-2\" max=\"2\" step=\"0.1\" value=\"0\" aria-label=\"矩阵 c\" /><output id=\"cOut\">0.0</output></label>\n    <label class=\"cell\"><span>d</span><input id=\"d\" type=\"range\" min=\"-2\" max=\"2\" step=\"0.1\" value=\"1\" aria-label=\"矩阵 d\" /><output id=\"dOut\">1.0</output></label>\n  </div>\n  <div class=\"presets\">\n    <button type=\"button\" data-preset=\"shear\">剪切</button>\n    <button type=\"button\" data-preset=\"rotate\">旋转 90°</button>\n    <button type=\"button\" data-preset=\"flip\">翻转</button>\n    <button type=\"button\" data-preset=\"identity\">单位</button>\n  </div>\n</div>\n<script>\n(function () {\n  var post = function (type, payload) {\n    parent.postMessage(Object.assign({ source: \"simtok-card\", type: type }, payload || {}), \"*\");\n  };\n  var canvas = document.getElementById(\"plot\");\n  var ctx = canvas.getContext(\"2d\");\n  var sliderA = document.getElementById(\"a\");\n  var sliderB = document.getElementById(\"b\");\n  var sliderC = document.getElementById(\"c\");\n  var sliderD = document.getElementById(\"d\");\n  var outA = document.getElementById(\"aOut\");\n  var outB = document.getElementById(\"bOut\");\n  var outC = document.getElementById(\"cOut\");\n  var outD = document.getElementById(\"dOut\");\n  var detChip = document.getElementById(\"detChip\");\n  var presetEls = Array.prototype.slice.call(document.querySelectorAll(\"[data-preset]\"));\n  var paused = false;\n\n  function matrix() {\n    return { a: Number(sliderA.value), b: Number(sliderB.value), c: Number(sliderC.value), d: Number(sliderD.value) };\n  }\n  function apply(m, x, y) {\n    return { x: m.a * x + m.b * y, y: m.c * x + m.d * y };\n  }\n\n  function fit() {\n    var w = canvas.clientWidth, h = canvas.clientHeight;\n    if (!w || !h) return;\n    var dpr = Math.min(window.devicePixelRatio || 1, 2);\n    var W = Math.round(w * dpr), H = Math.round(h * dpr);\n    if (canvas.width !== W || canvas.height !== H) {\n      canvas.width = W; canvas.height = H;\n    }\n    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    draw();\n  }\n\n  function draw() {\n    var w = canvas.clientWidth, h = canvas.clientHeight;\n    if (!w || !h) return;\n    ctx.clearRect(0, 0, w, h);\n    var m = matrix();\n    var range = 3;\n    var scale = Math.min((w - 26) / (range * 2), (h - 20) / (range * 2));\n    var cx = w / 2, cy = h / 2;\n    function P(x, y) {\n      return { x: cx + x * scale, y: cy - y * scale };\n    }\n    function line(x1, y1, x2, y2, color, width, dash) {\n      var p1 = P(x1, y1), p2 = P(x2, y2);\n      ctx.save();\n      if (dash) ctx.setLineDash(dash);\n      ctx.beginPath();\n      ctx.moveTo(p1.x, p1.y);\n      ctx.lineTo(p2.x, p2.y);\n      ctx.strokeStyle = color;\n      ctx.lineWidth = width;\n      ctx.stroke();\n      ctx.restore();\n    }\n\n    // Original grid, faint.\n    for (var k = -range; k <= range; k += 1) {\n      line(k, -range, k, range, \"rgba(255,255,255,.055)\", 1);\n      line(-range, k, range, k, \"rgba(255,255,255,.055)\", 1);\n    }\n    line(-range, 0, range, 0, \"rgba(255,255,255,.16)\", 1);\n    line(0, -range, 0, range, \"rgba(255,255,255,.16)\", 1);\n\n    // Transformed grid.\n    for (var g = -range; g <= range; g += 1) {\n      var p1 = apply(m, g, -range), p2 = apply(m, g, range);\n      line(p1.x, p1.y, p2.x, p2.y, \"rgba(101,216,255,.34)\", 1);\n      var q1 = apply(m, -range, g), q2 = apply(m, range, g);\n      line(q1.x, q1.y, q2.x, q2.y, \"rgba(101,216,255,.34)\", 1);\n    }\n\n    // Transformed unit square.\n    var corners = [apply(m, 0, 0), apply(m, 1, 0), apply(m, 1, 1), apply(m, 0, 1)];\n    ctx.beginPath();\n    corners.forEach(function (p, i) { if (i === 0) ctx.moveTo(P(p.x, p.y).x, P(p.x, p.y).y); else ctx.lineTo(P(p.x, p.y).x, P(p.x, p.y).y); });\n    ctx.closePath();\n    ctx.fillStyle = \"rgba(255,191,91,.18)\";\n    ctx.fill();\n    ctx.strokeStyle = \"#ffbf5b\";\n    ctx.lineWidth = 1.8;\n    ctx.stroke();\n\n    // Original unit square, dashed.\n    var orig = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];\n    ctx.save();\n    ctx.setLineDash([3, 3]);\n    ctx.beginPath();\n    orig.forEach(function (p, i) { if (i === 0) ctx.moveTo(P(p.x, p.y).x, P(p.x, p.y).y); else ctx.lineTo(P(p.x, p.y).x, P(p.x, p.y).y); });\n    ctx.closePath();\n    ctx.strokeStyle = \"rgba(255,255,255,.28)\";\n    ctx.lineWidth = 1;\n    ctx.stroke();\n    ctx.restore();\n\n    // Basis vectors.\n    line(0, 0, m.a, m.c, \"#ff6b57\", 2.2);\n    line(0, 0, m.b, m.d, \"#73e6a5\", 2.2);\n    var e1 = P(m.a, m.c), e2 = P(m.b, m.d);\n    ctx.fillStyle = \"#ff6b57\";\n    ctx.beginPath(); ctx.arc(e1.x, e1.y, 3, 0, Math.PI * 2); ctx.fill();\n    ctx.fillStyle = \"#73e6a5\";\n    ctx.beginPath(); ctx.arc(e2.x, e2.y, 3, 0, Math.PI * 2); ctx.fill();\n\n    var det = m.a * m.d - m.b * m.c;\n    var area = Math.abs(det);\n    var detText = det.toFixed(2);\n    detChip.textContent = \"det = \" + detText;\n    outA.textContent = m.a.toFixed(1);\n    outB.textContent = m.b.toFixed(1);\n    outC.textContent = m.c.toFixed(1);\n    outD.textContent = m.d.toFixed(1);\n    post(\"readout\", { items: [\n      { label: \"det\", value: detText },\n      { label: \"面积缩放\", value: area.toFixed(2) + \"×\" },\n      { label: \"方向\", value: det < 0 ? \"翻转\" : \"保持\" }\n    ] });\n  }\n\n  function update() { draw(); }\n\n  function setPreset(name) {\n    var values = { shear: [1, 1, 0, 1], rotate: [0, -1, 1, 0], flip: [1, 0, 0, -1], identity: [1, 0, 0, 1] }[name];\n    if (!values) return;\n    sliderA.value = String(values[0]);\n    sliderB.value = String(values[1]);\n    sliderC.value = String(values[2]);\n    sliderD.value = String(values[3]);\n    update();\n  }\n\n  function reset() { setPreset(\"identity\"); }\n\n  presetEls.forEach(function (btn) {\n    btn.addEventListener(\"click\", function () { setPreset(btn.getAttribute(\"data-preset\")); });\n  });\n  [sliderA, sliderB, sliderC, sliderD].forEach(function (slider) {\n    slider.addEventListener(\"input\", update);\n  });\n\n  window.addEventListener(\"message\", function (event) {\n    var data = event.data;\n    if (!data || data.source !== \"simtok-host\") return;\n    if (data.type === \"seed\") { update(); }\n    if (data.type === \"pause\") { paused = Boolean(data.paused); }\n    if (data.type === \"reset\") { reset(); }\n  });\n\n  if (typeof ResizeObserver !== \"undefined\") new ResizeObserver(fit).observe(canvas);\n  window.addEventListener(\"resize\", fit);\n  update();\n  post(\"ready\");\n})();\n</script>\n</body>\n</html>\n"
+  },
+  "meta": {
+    "author": {
+      "name": "SimTok 内置卡组"
+    },
+    "license": "CC BY 4.0",
+    "ai": {
+      "generated": false
+    },
+    "reviewedBy": "SimTok 内容组",
+    "reviewedAt": "2026-12-25",
+    "createdAt": 1798156800000,
+    "exportable": true
+  }
+}

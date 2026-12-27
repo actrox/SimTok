@@ -1,0 +1,52 @@
+{
+  "name": "simtok",
+  "version": "0.2.0",
+  "private": true,
+  "description": "一屏玩一个小实验：可玩、可导出的概念卡；本地优先、无服务器、可选 BYOK AI 生成。",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/build-sw.mjs",
+    "preview": "python3 -m http.server 4176 --bind 127.0.0.1 --directory out",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "cards:build": "node scripts/build-cards.mjs",
+    "fixtures:build": "node scripts/build-fixtures.mjs",
+    "icons:build": "node scripts/build-icons.mjs",
+    "sw:build": "node scripts/build-sw.mjs",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run android:sync && node scripts/build-android.mjs",
+    "android:debug": "npm run android:sync && node scripts/build-android.mjs --debug",
+    "android:assets": "node scripts/build-android-assets.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
+    "@noble/hashes": "^2.5.1",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@playwright/test": "^1.66.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}

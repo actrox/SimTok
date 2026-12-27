@@ -1,0 +1,27 @@
+node_modules
+.next
+out
+tsconfig.tsbuildinfo
+next-env.d.ts
+.env*.local
+playwright-report
+test-results
+*.zip
+
+# Android release signing secrets
+android/keystore.properties
+android/keystore/
+
+.env*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.apk
+*.7z
+*.zip
+keystore.properties
+local.properties
+*.tsbuildinfo

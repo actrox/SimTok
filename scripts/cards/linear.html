@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线性变换舞台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; color: #f6f7fb; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 6px; padding: 11px 12px 10px; background: radial-gradient(100% 80% at 100% 0%, rgba(101,216,255,.13), transparent 58%), linear-gradient(180deg, #0b0f18, #05070c); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow { display: block; color: #65d8ff; font: 600 8.5px ui-monospace, monospace; letter-spacing: .15em; }
+  .det-chip { padding: 4px 8px; border: 1px solid rgba(101,216,255,.25); border-radius: 8px; background: rgba(101,216,255,.07); color: #a7e7ff; font: 600 11px ui-monospace, monospace; }
+  canvas { display: block; flex: 1; min-height: 0; width: 100%; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(4,7,13,.56); }
+  .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  .cell { display: grid; grid-template-columns: 16px minmax(0,1fr) 33px; align-items: center; gap: 5px; color: rgba(255,255,255,.54); font-size: 9.5px; }
+  .cell span { color: #ffcf80; font: 600 10px ui-monospace, monospace; }
+  input[type=range] { width: 100%; min-height: 22px; accent-color: #65d8ff; }
+  output { color: #a7e7ff; font: 600 9.5px ui-monospace, monospace; text-align: right; }
+  .presets { display: flex; gap: 5px; }
+  .presets button { flex: 1; min-height: 27px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(255,255,255,.035); color: rgba(255,255,255,.52); font-size: 9px; }
+  .presets button:hover { border-color: rgba(101,216,255,.35); background: rgba(101,216,255,.07); color: #fff; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="head">
+    <span class="eyebrow">2×2 MATRIX · GRID MAP</span>
+    <span class="det-chip" id="detChip">det = 1.00</span>
+  </div>
+  <canvas id="plot" role="img" aria-label="矩阵变换后的网格、单位正方形和基向量"></canvas>
+  <div class="matrix">
+    <label class="cell"><span>a</span><input id="a" type="range" min="-2" max="2" step="0.1" value="1" aria-label="矩阵 a" /><output id="aOut">1.0</output></label>
+    <label class="cell"><span>b</span><input id="b" type="range" min="-2" max="2" step="0.1" value="0" aria-label="矩阵 b" /><output id="bOut">0.0</output></label>
+    <label class="cell"><span>c</span><input id="c" type="range" min="-2" max="2" step="0.1" value="0" aria-label="矩阵 c" /><output id="cOut">0.0</output></label>
+    <label class="cell"><span>d</span><input id="d" type="range" min="-2" max="2" step="0.1" value="1" aria-label="矩阵 d" /><output id="dOut">1.0</output></label>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="shear">剪切</button>
+    <button type="button" data-preset="rotate">旋转 90°</button>
+    <button type="button" data-preset="flip">翻转</button>
+    <button type="button" data-preset="identity">单位</button>
+  </div>
+</div>
+<script>
+(function () {
+  var post = function (type, payload) {
+    parent.postMessage(Object.assign({ source: "simtok-card", type: type }, payload || {}), "*");
+  };
+  var canvas = document.getElementById("plot");
+  var ctx = canvas.getContext("2d");
+  var sliderA = document.getElementById("a");
+  var sliderB = document.getElementById("b");
+  var sliderC = document.getElementById("c");
+  var sliderD = document.getElementById("d");
+  var outA = document.getElementById("aOut");
+  var outB = document.getElementById("bOut");
+  var outC = document.getElementById("cOut");
+  var outD = document.getElementById("dOut");
+  var detChip = document.getElementById("detChip");
+  var presetEls = Array.prototype.slice.call(document.querySelectorAll("[data-preset]"));
+  var paused = false;
+
+  function matrix() {
+    return { a: Number(sliderA.value), b: Number(sliderB.value), c: Number(sliderC.value), d: Number(sliderD.value) };
+  }
+  function apply(m, x, y) {
+    return { x: m.a * x + m.b * y, y: m.c * x + m.d * y };
+  }
+
+  function fit() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W; canvas.height = H;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+    var m = matrix();
+    var range = 3;
+    var scale = Math.min((w - 26) / (range * 2), (h - 20) / (range * 2));
+    var cx = w / 2, cy = h / 2;
+    function P(x, y) {
+      return { x: cx + x * scale, y: cy - y * scale };
+    }
+    function line(x1, y1, x2, y2, color, width, dash) {
+      var p1 = P(x1, y1), p2 = P(x2, y2);
+      ctx.save();
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Original grid, faint.
+    for (var k = -range; k <= range; k += 1) {
+      line(k, -range, k, range, "rgba(255,255,255,.055)", 1);
+      line(-range, k, range, k, "rgba(255,255,255,.055)", 1);
+    }
+    line(-range, 0, range, 0, "rgba(255,255,255,.16)", 1);
+    line(0, -range, 0, range, "rgba(255,255,255,.16)", 1);
+
+    // Transformed grid.
+    for (var g = -range; g <= range; g += 1) {
+      var p1 = apply(m, g, -range), p2 = apply(m, g, range);
+      line(p1.x, p1.y, p2.x, p2.y, "rgba(101,216,255,.34)", 1);
+      var q1 = apply(m, -range, g), q2 = apply(m, range, g);
+      line(q1.x, q1.y, q2.x, q2.y, "rgba(101,216,255,.34)", 1);
+    }
+
+    // Transformed unit square.
+    var corners = [apply(m, 0, 0), apply(m, 1, 0), apply(m, 1, 1), apply(m, 0, 1)];
+    ctx.beginPath();
+    corners.forEach(function (p, i) { if (i === 0) ctx.moveTo(P(p.x, p.y).x, P(p.x, p.y).y); else ctx.lineTo(P(p.x, p.y).x, P(p.x, p.y).y); });
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,191,91,.18)";
+    ctx.fill();
+    ctx.strokeStyle = "#ffbf5b";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Original unit square, dashed.
+    var orig = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    orig.forEach(function (p, i) { if (i === 0) ctx.moveTo(P(p.x, p.y).x, P(p.x, p.y).y); else ctx.lineTo(P(p.x, p.y).x, P(p.x, p.y).y); });
+    ctx.closePath();
+    ctx.strokeStyle = "rgba(255,255,255,.28)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // Basis vectors.
+    line(0, 0, m.a, m.c, "#ff6b57", 2.2);
+    line(0, 0, m.b, m.d, "#73e6a5", 2.2);
+    var e1 = P(m.a, m.c), e2 = P(m.b, m.d);
+    ctx.fillStyle = "#ff6b57";
+    ctx.beginPath(); ctx.arc(e1.x, e1.y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#73e6a5";
+    ctx.beginPath(); ctx.arc(e2.x, e2.y, 3, 0, Math.PI * 2); ctx.fill();
+
+    var det = m.a * m.d - m.b * m.c;
+    var area = Math.abs(det);
+    var detText = det.toFixed(2);
+    detChip.textContent = "det = " + detText;
+    outA.textContent = m.a.toFixed(1);
+    outB.textContent = m.b.toFixed(1);
+    outC.textContent = m.c.toFixed(1);
+    outD.textContent = m.d.toFixed(1);
+    post("readout", { items: [
+      { label: "det", value: detText },
+      { label: "面积缩放", value: area.toFixed(2) + "×" },
+      { label: "方向", value: det < 0 ? "翻转" : "保持" }
+    ] });
+  }
+
+  function update() { draw(); }
+
+  function setPreset(name) {
+    var values = { shear: [1, 1, 0, 1], rotate: [0, -1, 1, 0], flip: [1, 0, 0, -1], identity: [1, 0, 0, 1] }[name];
+    if (!values) return;
+    sliderA.value = String(values[0]);
+    sliderB.value = String(values[1]);
+    sliderC.value = String(values[2]);
+    sliderD.value = String(values[3]);
+    update();
+  }
+
+  function reset() { setPreset("identity"); }
+
+  presetEls.forEach(function (btn) {
+    btn.addEventListener("click", function () { setPreset(btn.getAttribute("data-preset")); });
+  });
+  [sliderA, sliderB, sliderC, sliderD].forEach(function (slider) {
+    slider.addEventListener("input", update);
+  });
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.source !== "simtok-host") return;
+    if (data.type === "seed") { update(); }
+    if (data.type === "pause") { paused = Boolean(data.paused); }
+    if (data.type === "reset") { reset(); }
+  });
+
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(canvas);
+  window.addEventListener("resize", fit);
+  update();
+  post("ready");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自导航 fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; color: #ffb6aa; font-family: system-ui, sans-serif; }
+  .app { height: 100%; display: grid; place-items: center; text-align: center; padding: 20px; }
+  p { margin: 0; font-size: 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="app">
+  <p>这个舞台会在加载后尝试导航到自己，用来验证宿主的自导航监控。</p>
+</div>
+<script>
+(function () {
+  parent.postMessage({ source: "simtok-card", type: "ready" }, "*");
+  window.setTimeout(function () {
+    parent.postMessage({ source: "simtok-card", type: "readout", items: [{ label: "状态", value: "尝试离开" }] }, "*");
+    window.location.href = "about:blank";
+  }, 700);
+})();
+</script>
+</body>
+</html>
