@@ -1,6 +1,6 @@
 {
   "name": "simtok",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "一屏玩一个小实验：可玩、可导出的概念卡；本地优先、无服务器、可选 BYOK AI 生成。",
   "scripts": {

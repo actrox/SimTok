@@ -310,12 +310,12 @@ test("AI generation: BYOK settings, mock provider, gated preview, save and key h
   await page.getByTestId("ai-model").fill("mock-model");
   await page.getByTestId("ai-key").fill("sk-test-secret");
   await page.getByTestId("ai-test").click();
-  await expect(page.getByTestId("ai-test-status")).toContainText("连接成功");
+  await expect(page.getByTestId("ai-test-status")).toContainText("模型列表接口可达");
   expect(modelsCalls).toBe(1);
   await page.getByTestId("settings-save").click();
   await expect(page.getByTestId("settings-sheet")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("simtok:ai-key:remembered"))).toBeNull();
-  expect(await page.evaluate(() => sessionStorage.getItem("simtok:ai-key"))).toBe("sk-test-secret");
+  expect(await page.evaluate(() => sessionStorage.getItem("simtok:ai-key"))).toBeNull();
 
   await openLibrary(page);
   await page.getByTestId("library-ai").click();

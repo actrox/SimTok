@@ -1,5 +1,7 @@
 "use client";
 
+import {loopback} from "@/lib/tokai/client";
+import {Progress} from "@/lib/tokai/ModelTools";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiError, generateAiCard } from "@/lib/aiClient";
 import type { AiSettings } from "@/lib/aiSettings";
@@ -77,7 +79,7 @@ export function AiGenerateSheet({
   const [previewNonce, setPreviewNonce] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
 
-  const hasKey = apiKey.trim().length > 0;
+  const hasKey = loopback(settings.baseUrl) || apiKey.trim().length > 0;
   const previewReady = generated !== null && previewState === "ready";
   const cat = generated ? categoryMeta(generated.category) : null;
 
@@ -270,6 +272,7 @@ export function AiGenerateSheet({
             <IconSparkles size={15} />
             {busy ? "生成中…" : generated ? "重新生成" : "生成卡片"}
           </button>
+          {busy && <Progress/>}
           {busy && (
             <button
               type="button"

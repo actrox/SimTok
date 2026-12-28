@@ -1,5 +1,7 @@
 "use client";
 
+import { presets } from "@/lib/tokai/client";
+import { ModelTools } from "@/lib/tokai/ModelTools";
 import { useRef, useState } from "react";
 import { testAiConnection } from "@/lib/aiClient";
 import type { AiSettings } from "@/lib/aiSettings";
@@ -47,7 +49,7 @@ export function SettingsSheet({
     testAbortRef.current = controller;
     try {
       await testAiConnection(draft, key, controller.signal);
-      setStatus({ kind: "ok", text: "连接成功。可以关闭设置，去“AI 生成”创建卡片。" });
+      setStatus({ kind: "ok", text: "模型列表接口可达。请保存设置，实际生成仍取决于模型权限。" });
     } catch (caught) {
       setStatus({
         kind: "error",
@@ -98,6 +100,18 @@ export function SettingsSheet({
             </div>
           </div>
 
+          <label className="field"><span>供应商预设</span>
+            <select aria-label="供应商预设" value={presets.find(p=>p.baseUrl===baseUrl)?.id ?? ""}
+              onChange={e=>{
+                const p=presets.find(item=>item.id===e.target.value);
+                if(!p)return;
+                if(p.baseUrl!==baseUrl)setKey("");
+                setStatus(null); setBaseUrl(p.baseUrl); setModel(p.model);
+              }}>
+              <option value="" disabled>自定义地址</option>
+              {presets.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
           <label className="field">
             <span>Base URL</span>
             <input
@@ -106,7 +120,7 @@ export function SettingsSheet({
               autoComplete="off"
               spellCheck={false}
               value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
+              onChange={(event) => {setKey("");setStatus(null);setBaseUrl(event.target.value)}}
               placeholder="https://api.openai.com/v1"
               data-testid="ai-base-url"
             />
@@ -141,11 +155,12 @@ export function SettingsSheet({
               />
             </div>
             <small>
-              默认只写入 sessionStorage；勾选“记住在本机”才写入 localStorage。
+              默认仅保存会话密文，勾选记住后在设备上加密保存。
               key 不会进入卡片包、IndexedDB 或导出文件，也不会出现在错误消息中。
             </small>
           </label>
 
+          <ModelTools key={baseUrl} base={baseUrl} token={key} choose={setModel}/>
           <label className="check-row">
             <input
               type="checkbox"
@@ -168,7 +183,7 @@ export function SettingsSheet({
             />
             <span>
               <strong>记住在本机</strong>
-              <small>把 key 写入 localStorage。公共设备上不要勾选。</small>
+              <small>使用 Web Crypto 加密。公共设备上不要勾选。</small>
             </span>
           </label>
 
@@ -202,7 +217,7 @@ export function SettingsSheet({
           <p className="settings-note">
             <IconInfo size={14} />
             不配置 key 也能玩内置卡、导入/制作卡片。AI 生成可能产生费用，由你与供应商结算。
-            测试连接请求 GET /models；生成请求 POST /chat/completions。
+            测试连接请求 GET /models；生成使用 Chat Completions 或 Responses。
           </p>
         </section>
 
@@ -210,7 +225,7 @@ export function SettingsSheet({
           <h3>责任边界</h3>
           <p className="settings-body-copy">
             SimTok 不提供账号、遥测、上传、公共卡片库、推荐或服务器分发。用户导入、制作、AI
-            生成和分享的卡片由用户自己负责；内置卡由项目方审核。导入/制作/AI 卡默认未审核，
+            生成和分享的卡片由用户自己负责；精选实验未经人工学科审核。导入/制作/AI 卡默认未审核，
             不会自动运行。内置卡的导出副本在别人设备上会变成未审核的导入卡。
           </p>
           <ul className="settings-list">
@@ -228,7 +243,7 @@ export function SettingsSheet({
 
         <section className="settings-section settings-about">
           <span className="eyebrow">ABOUT</span>
-          <p>SimTok 0.2 · 纯静态 Web / PWA · 无服务器</p>
+          <p>SimTok 0.4 · 纯静态 Web / PWA · 无服务器</p>
           <p>没有官方在线卡片目录；传播只通过你自己导出的 .simtok.json 文件。</p>
         </section>
       </div>

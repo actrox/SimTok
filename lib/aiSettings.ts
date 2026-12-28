@@ -6,12 +6,11 @@ export interface AiSettings {
 }
 
 export const AI_SETTINGS_KEY = "simtok:ai-settings";
-export const AI_KEY_SESSION = "simtok:ai-key";
-export const AI_KEY_LOCAL = "simtok:ai-key:remembered";
+
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   baseUrl: "https://api.openai.com/v1",
-  model: "gpt-4o-mini",
+  model: "gpt-6.1-terra",
   jsonMode: true,
   rememberKey: false,
 };
@@ -57,38 +56,13 @@ export function saveAiSettings(settings: AiSettings): AiSettings {
   return normalized;
 }
 
-/** Key lives in sessionStorage by default; only an explicit "remember" stores it locally. */
-export function loadAiKey(settings: AiSettings): string {
-  if (typeof window === "undefined") return "";
-  try {
-    const local = window.localStorage.getItem(AI_KEY_LOCAL);
-    const session = window.sessionStorage.getItem(AI_KEY_SESSION);
-    if (settings.rememberKey) return local || session || "";
-    return session || "";
-  } catch {
-    return "";
-  }
+export {clearSecureApiKey as clearAiKey} from "./api-key-store";
+import {bindKey,readBoundKey} from "./tokai/binding";
+import {loadApiKeySecure,persistApiKey} from "./api-key-store";
+export async function loadAiKey(settings: AiSettings) {
+  const raw=await loadApiKeySecure(settings.rememberKey);
+  const key=readBoundKey(settings.baseUrl,raw);
+  if(key && key===raw) await saveAiKey(settings,key);
+  return key;
 }
-
-export function saveAiKey(settings: AiSettings, rawKey: string): void {
-  if (typeof window === "undefined") return;
-  const key = rawKey.trim();
-  try {
-    if (key) window.sessionStorage.setItem(AI_KEY_SESSION, key);
-    else window.sessionStorage.removeItem(AI_KEY_SESSION);
-    if (settings.rememberKey && key) window.localStorage.setItem(AI_KEY_LOCAL, key);
-    else window.localStorage.removeItem(AI_KEY_LOCAL);
-  } catch {
-    // In-memory key in the caller still works for this page view.
-  }
-}
-
-export function clearAiKey(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(AI_KEY_SESSION);
-    window.localStorage.removeItem(AI_KEY_LOCAL);
-  } catch {
-    // ignore
-  }
-}
+export function saveAiKey(settings: AiSettings, key: string) {return persistApiKey(bindKey(settings.baseUrl,key.trim()),settings.rememberKey);}

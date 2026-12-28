@@ -1,3 +1,4 @@
+import { requestAI, loopback } from "@/lib/tokai/client";
 import { buildAiUserPrompt, AI_SYSTEM_PROMPT, type AiPromptInput } from "./aiPrompt";
 import type { AiSettings } from "./aiSettings";
 import type { CardPackage } from "./types/card";
@@ -79,7 +80,7 @@ async function fetchWithTimeout(
   const onAbort = () => controller.abort();
   externalSignal?.addEventListener("abort", onAbort, { once: true });
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    return await requestAI(fetch,input, { ...init, signal: controller.signal });
   } catch {
     if (timedOut) throw new AiError("请求超时。模型或网络可能较慢，请稍后重试。", "timeout");
     if (externalSignal?.aborted) throw new AiError("已取消请求。", "cancelled");
@@ -227,7 +228,7 @@ export interface AiGenerateParams extends AiPromptInput {
 }
 
 export async function generateAiCard(params: AiGenerateParams): Promise<CardPackage> {
-  const key = requireApiKey(params.apiKey);
+  const key = loopback(params.settings.baseUrl) ? params.apiKey.trim() : requireApiKey(params.apiKey);
   const endpoint = chatCompletionsUrl(params.settings.baseUrl);
   if (!params.settings.model.trim()) throw new AiError("请先填写模型名。", "config");
   const body: Record<string, unknown> = {
@@ -270,7 +271,7 @@ export async function testAiConnection(
   apiKey: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  const key = requireApiKey(apiKey);
+  const key = loopback(settings.baseUrl) ? apiKey.trim() : requireApiKey(apiKey);
   const endpoint = modelsUrl(settings.baseUrl);
   const response = await fetchWithTimeout(
     endpoint,

@@ -2,11 +2,22 @@
 
 [在线使用](https://actrox.github.io/SimTok/) · [下载 Android APK](https://github.com/actrox/SimTok/releases/latest) · [设计与开发说明](./SimTok-设计文档.md)
 
-## 0.3.0 更新
+## 0.4.0 · TokAI
+
+新增 GPT、DeepSeek、Kimi、小米 MiMo、Gemini 等预设，支持获取模型列表、手填模型、流式接收和切换地址时清空凭据。SimTok 旧版明文 Key 在加载时迁移为 Web Crypto 加密存储，当前 APK 同样使用 Web Crypto。
+
+1. 在设置中选择供应商。小米按量付费和 Token Plan 使用不同地址及凭据。
+2. 填写该服务的开发者 API Key，点击「获取模型列表」并选择可用文本模型。若服务未开放列表，请按控制台手填模型 ID。切换地址后需要重新填写 Key。
+3. 可选「流式接收」，生成时显示已接收字符数。完整输出通过应用校验后再保存。服务不支持流式时请关闭。
+4. 网页和 APK 均直接连接服务，依赖网络和服务端跨域许可。测试生成可能计费。
+
+官方 GPT-5、GPT-6 和部分推理模型通过 Responses 接口调用，其他预设使用 Chat Completions 兼容接口。参考 [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra)、[DeepSeek](https://api-docs.deepseek.com/)、[Kimi](https://platform.kimi.com/docs/get-api-key)、[MiMo](https://mimo.xiaomi.com/mimocode/models-provider)、[Gemini](https://ai.google.dev/gemini-api/docs/openai)。
+
+## 功能及下载
 
 新增 50 个精选实验，共 58 张。新实验包括概率统计 12 个、数学 13 个、物理 13 个、编程 12 个。可以拖动图上白点或播放曲线，改变第二个参数，先预测再看解释。精选实验由 AI 辅助编写，已做数值边界和交互检查，未经人工学科审核。
 
-[下载 SimTok-0.3.0.apk](https://github.com/actrox/SimTok/releases/download/v0.3.0/SimTok-0.3.0.apk) · [历史版本](https://github.com/actrox/SimTok/releases)
+[下载 SimTok-0.4.0.apk](https://github.com/actrox/SimTok/releases/download/v0.4.0/SimTok-0.4.0.apk) · [历史版本](https://github.com/actrox/SimTok/releases)
 
 本次 APK 使用上一版的原生容器、当前网页构建产物和原发布证书。安装前可在 Release 核对 SHA-256。仓库不包含签名材料。自行构建时可用环境变量 `TOK_SIGNING_PROPERTIES` 指向源码目录之外的签名配置，密钥库路径相对于配置文件。
 
@@ -14,7 +25,7 @@
 
 
 一屏玩一个小实验：可交互、可玩、可导出导入的概念卡。  
-**v0.3.0** · 纯静态 Web / PWA · 无账号 · 无服务器 · 可选 BYOK AI 生成
+**v0.4.0** · 纯静态 Web / PWA · 无账号 · 无服务器 · 可选 BYOK AI 生成
 
 ![SimTok 桌面端](shots/feature-home.png)
 
@@ -165,12 +176,12 @@ npm run android:assets    # Android 图标与启动图
 
 - Base URL（如 https://api.openai.com/v1 或本地 Ollama 的 http://localhost:11434/v1）
 - 模型名
-- API key（生成需要填写；默认只存 sessionStorage）
+- API key（本地回环可留空；默认保存会话密文）
 - 是否请求 JSON mode
-- 是否“记住在本机”（写入 localStorage）
+- 是否“记住在本机”（写入加密后的密文）
 
 “测试连接”会请求 GET /models。  
-“生成卡片”会请求 POST /chat/completions，发送固定系统 prompt + 当前主题/分类/难度/补充说明；不发送卡库、已看记录或设备信息。
+“生成卡片”会请求 POST /chat/completions 或 /responses，发送固定系统 prompt + 当前主题/分类/难度/补充说明；不发送卡库、已看记录或设备信息。
 
 生成后：
 
@@ -183,14 +194,14 @@ npm run android:assets    # Android 图标与启动图
 
 AI 卡会强制标记 meta.ai.generated=true 并保留 provider/model；不会成为内置卡，也不会获得“已审核”徽章。
 
-> 注意：本实现要求填写 API key。使用不需要 key 的本地 Ollama 时，可以填一个占位字符串；Ollama 需要配置允许浏览器来源（OLLAMA_ORIGINS），并允许 CORS。
+> 回环地址上的 Ollama 可不填 Key，需允许当前网页来源。
 
 ### 设置与隐私
 
 - **本地卡片**：IndexedDB 数据库 simtok.cards。
 - **轻状态**：localStorage（simtok:seen / saved / hidden / answers / only-builtin）。
 - **AI 设置**：localStorage 的 simtok:ai-settings；不包含 key。
-- **AI key**：sessionStorage 的 simtok:ai-key；只有显式“记住在本机”才写入 localStorage 的 simtok:ai-key:remembered。
+- **AI key** 使用会话密文，可选择记住。
 - 卡片、已看、收藏、信任状态都不会上传；没有遥测。
 - 删除卡片会清掉该卡的本地记录与已看/收藏/隐藏/预测选择/信任。
 
@@ -261,14 +272,14 @@ npm run test:e2e
 
 ## Android
 
-- 安装包：[SimTok-0.3.0.apk](https://github.com/actrox/SimTok/releases/download/v0.3.0/SimTok-0.3.0.apk)
+- 安装包：[SimTok-0.4.0.apk](https://github.com/actrox/SimTok/releases/download/v0.4.0/SimTok-0.4.0.apk)
 - 包名：com.simtok.app
-- 版本：0.3.0（versionCode 3）
+- 版本：0.4.0（versionCode 4）
 - 最低系统：Android 8.0（API 26）
 - 权限：仅网络访问
 - 竖屏；系统返回键关闭当前 sheet；文件分享走 Capacitor Filesystem + Share
 - 签名：keystore 别名 simtok，RSA 2048，有效期 10000 天，APK Signature Scheme v2；证书 CN=SimTok
-- SHA-256：26513921be3f13d01eee1e9781e7a44a57bcd5f8b56cfb67314890ae4010b46f
+- SHA-256：b4f75546db5b2dc5c59dfd24de4ece863384c1e985d0fcdd78a454ee18fab3cc
 
 重新构建：
 
@@ -365,7 +376,7 @@ android/                 Capacitor Android 工程
 ## 已知限制
 
 - **没有公共发现/账号/云同步/评论区/排行**：产品没有服务器，用户卡传播只能靠文件。
-- **AI 生成需要 key**：即使本地 Ollama 不需要真实 key，也需要填占位；请求需供应商允许 CORS。
+- 本地回环地址支持免 Key，远程服务请使用 HTTPS。
 - **仅单文件导入/导出**：批量导出/导入（M1）未做。
 - **没有公共卡片库/审核后台/举报机制**：用户卡由用户负责；上架前需评估 UGC/AI 合规要求。
 - **iframe 自导航残余风险**：宿主能发现并停止第二次加载，但无法阻止浏览器在加载前已发起的外部导航请求；部分浏览器不支持 navigate-to。

@@ -179,7 +179,9 @@ export function SimTokApp() {
   useEffect(() => {
     const loaded = loadAiSettings();
     setAiSettings(loaded);
-    setApiKey(loadAiKey(loaded));
+    let active=true;
+    void loadAiKey(loaded).then(key=>{if(active)setApiKey(key)});
+    return ()=>{active=false};
   }, []);
 
   const allItems = useMemo(
