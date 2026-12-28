@@ -173,7 +173,7 @@ export function validateCardPackage(input: unknown): CardPackage {
   }
   if (pkg.prediction && pkg.prediction.answerIndex >= pkg.prediction.options.length) {
     throw new CardValidationError("预测题的 answerIndex 超出选项范围。", [
-      `prediction.answerIndex：必须在 0–${pkg.prediction.options.length - 1} 之间`,
+      `预测题答案 prediction.answerIndex：必须在 0–${pkg.prediction.options.length - 1} 之间`,
     ]);
   }
 

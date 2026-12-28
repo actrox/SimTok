@@ -15,16 +15,21 @@ function builtinCards(): CardPackage[] {
 }
 
 describe("built-in card packages", () => {
-  it("ships eight validated cards covering all four categories", () => {
+  it("ships 58 validated cards covering all four categories", () => {
     const cards = builtinCards();
-    expect(cards).toHaveLength(8);
+    expect(cards).toHaveLength(58);
     for (const card of cards) {
       expect(() => validateCardPackage(card)).not.toThrow();
       expect(card.schema).toBe("simtok.card");
       expect(card.schemaVersion).toBe(1);
       expect(card.stage.runtime).toBe("html-v1");
-      expect(card.meta.ai?.generated).toBe(false);
-      expect(card.meta.reviewedBy).toBeTruthy();
+      if (card.tags.includes("精选实验")) {
+        expect(card.meta.ai?.generated).toBe(true);
+        expect(card.meta.reviewedBy).toBeUndefined();
+      } else {
+        expect(card.meta.ai?.generated).toBe(false);
+        expect(card.meta.reviewedBy).toBeTruthy();
+      }
       expect(card.stage.html).toContain("simtok-card");
       expect(card.stage.html).toContain("ready");
     }
@@ -35,7 +40,7 @@ describe("built-in card packages", () => {
       readFileSync(join(cardsDir, "manifest.json"), "utf8"),
     ) as { schema: string; cards: string[] };
     expect(manifest.schema).toBe("simtok.manifest");
-    expect(manifest.cards).toHaveLength(8);
+    expect(manifest.cards).toHaveLength(58);
   });
 });
 

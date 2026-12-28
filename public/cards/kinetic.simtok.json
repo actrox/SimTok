@@ -1,0 +1,49 @@
+{
+  "schema": "simtok.card",
+  "schemaVersion": 1,
+  "id": "simtok.kinetic",
+  "version": 1,
+  "title": "运动的能量",
+  "subtitle": "质量加倍、速度减半，动能？",
+  "category": "physics",
+  "tags": [
+    "kinetic",
+    "精选实验"
+  ],
+  "difficulty": 2,
+  "estimatedMinutes": 2,
+  "prompt": "调节质量kg，再拖动图上的白点，观察动能 J如何随速度m/s变化。",
+  "prediction": {
+    "question": "质量加倍、速度减半，动能？",
+    "options": [
+      "不变",
+      "原来的一半"
+    ],
+    "answerIndex": 1
+  },
+  "explanation": {
+    "headline": "运动的能量",
+    "body": "低速经典力学中动能为 mv²/2。相同的速度增量在高速段对应更大的能量增量。",
+    "takeaway": "质量加倍、速度减半，动能？ 原来的一半",
+    "tryThis": "把质量kg从 1 调至 30，比较相同横坐标下的读数。",
+    "sources": [
+      {
+        "title": "计算模型与假设见本卡说明 · 可导出查看 model 函数"
+      }
+    ]
+  },
+  "stage": {
+    "runtime": "html-v1",
+    "html": "<!doctype html><html lang=\"zh\"><head><meta charset=\"utf-8\">\n  <style>*{box-sizing:border-box}body{--c:#c4a5ff;margin:0;padding:12px;color:#ecf4ff;background:#101928;font:14px system-ui}\n  header,label{display:flex;align-items:center;flex-wrap:wrap;gap:3px;justify-content:space-between}\n  strong,output{color:var(--c);font-variant-numeric:tabular-nums}strong{font-size:21px}\n  button{background:#23334c;color:white;border:0;padding:8px 14px;border-radius:18px}\n  canvas{display:block;width:100%;height:clamp(86px,calc(100vh - 176px),360px);touch-action:none}\n  input{width:100%;margin:0;height:28px;accent-color:var(--c)}label{margin-top:6px}\n  </style></head><body><header><div>动能 J <strong id=\"result\"></strong></div><button id=\"run\">播放</button></header>\n  <canvas aria-label=\"速度m/s与动能 J的关系\"></canvas><label>速度m/s<output id=\"xv\"></output>\n    <input type=\"range\" id=\"x\" min=\"0\" max=\"40\" value=\"20\"></label><label>质量kg<output id=\"kv\"></output>\n    <input type=\"range\" id=\"k\" min=\"1\" max=\"30\" value=\"5\"></label>\n  <script>\n  const {abs,sin,cos,sqrt,PI,exp,log,log2,floor,ceil,min,max,round}=Math;\n  const deg=x=>x*PI/180,prod=(n,f)=>Array.from({length:n},(_,i)=>f(i)).reduce((a,b)=>a*b,1),sum=(n,f)=>Array.from({length:n},(_,i)=>f(i)).reduce((a,b)=>a+b,0),choose=(n,r)=>prod(r,i=>(n-i)/(i+1)),model=(x,k)=>k*x*x/2;\n  const $=id=>document.getElementById(id), x=$(\"x\"), k=$(\"k\"), run=$(\"run\");\n  const c=document.querySelector(\"canvas\"), g=c.getContext(\"2d\"), lo=+x.min,hi=+x.max;\n  const send=(type,data={})=>parent.postMessage({source:\"simtok-card\",type,...data},\"*\");\n  const fmt=v=>String(+v.toPrecision(5));\n  let timer;\n  function stop(){clearInterval(timer);timer=null;run.textContent=\"播放\"}\n  function draw(){\n    const w=c.clientWidth,h=c.clientHeight,r=min(2,devicePixelRatio||1);\n    c.width=w*r;c.height=h*r;g.scale(r,r);\n    const t=+x.value,p=+k.value,values=Array.from({length:hi-lo+1},(_,i)=>model(lo+i,p));\n    const low=min(0,...values),high=max(0,...values), span=high-low||1;\n    const X=u=>52+(w-68)*(u-lo)/(hi-lo), Y=v=>12+(h-34)*(high-v)/span;\n    g.font=\"11px system-ui\";g.fillStyle=\"#a3bbd9\";g.textAlign=\"right\";\n    for(let j=0;j<=3;j++){\n      const v=high-span*j/3;\n      g.fillText(String(+v.toPrecision(3)),48,Y(v)+4,46);\n      g.fillStyle=\"#2b3b53\";g.fillRect(52,Y(v),w-68,1);g.fillStyle=\"#a3bbd9\";\n    }\n    g.textAlign=\"center\";for(const u of [lo,hi]) g.fillText(u,X(u),h-4);\n    g.strokeStyle=\"#c4a5ff\";g.lineWidth=2;g.beginPath();\n    values.forEach((v,i)=>{\n      const u=X(i+lo);\n      if(values.length<=34){g.moveTo(u,Y(0));g.lineTo(u,Y(v));}\n      else g.lineTo(u,Y(v));\n    });g.stroke();\n    const v=values[t-lo];g.fillStyle=\"#ffffff55\";g.fillRect(X(t),10,1,h-30);\n    g.fillStyle=\"#fff\";g.beginPath();g.arc(X(t),Y(v),5,0,2*PI);g.fill();\n    $(\"xv\").textContent=t;$(\"kv\").textContent=p;$(\"result\").textContent=fmt(v);\n    send(\"readout\",{items:[{label:\"速度m/s\",value:String(t)},{label:\"动能 J\",value:fmt(v)}]});\n  }\n  x.oninput=k.oninput=()=>{stop();draw()};\n  function scrub(e){stop();x.value=round(lo+(hi-lo)*(e.offsetX-52)/(c.clientWidth-68));draw()}\n  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);scrub(e)};\n  c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))scrub(e)};\n  run.onclick=()=>{if(timer)return stop();x.value=lo;draw();run.textContent=\"暂停\";\n    timer=setInterval(()=>{x.value=+x.value+1;draw();if(+x.value===hi)stop()},max(30,3500/(hi-lo)))};\n  onmessage=({data:d})=>{if(d?.source!==\"simtok-host\")return;\n    if(d.type===\"pause\"&&d.paused)stop();\n    if(d.type===\"reset\"){stop();x.value=x.defaultValue;k.value=k.defaultValue;draw()}};\n  onresize=draw;send(\"ready\");draw();\n  </script></body></html>"
+  },
+  "meta": {
+    "author": {
+      "name": "SimTok 精选实验"
+    },
+    "ai": {
+      "generated": true
+    },
+    "createdAt": 1798329600000,
+    "exportable": true
+  }
+}

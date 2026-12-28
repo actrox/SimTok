@@ -23,7 +23,7 @@ export function originInfo(origin: Provenance): OriginInfo {
         badge: "builtin",
         autoRun: true,
         untrusted: false,
-        detail: "随应用打包，由项目方审核。",
+        detail: "随应用打包。精选实验由 AI 辅助制作，未经过人工学科审核。",
       };
     case "imported":
       return {

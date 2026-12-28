@@ -2,9 +2,19 @@
 
 [在线使用](https://actrox.github.io/SimTok/) · [下载 Android APK](https://github.com/actrox/SimTok/releases/latest) · [设计与开发说明](./SimTok-设计文档.md)
 
+## 0.3.0 更新
+
+新增 50 个精选实验，共 58 张。新实验包括概率统计 12 个、数学 13 个、物理 13 个、编程 12 个。可以拖动图上白点或播放曲线，改变第二个参数，先预测再看解释。精选实验由 AI 辅助编写，已做数值边界和交互检查，未经人工学科审核。
+
+[下载 SimTok-0.3.0.apk](https://github.com/actrox/SimTok/releases/download/v0.3.0/SimTok-0.3.0.apk) · [历史版本](https://github.com/actrox/SimTok/releases)
+
+本次 APK 使用上一版的原生容器、当前网页构建产物和原发布证书。安装前可在 Release 核对 SHA-256。仓库不包含签名材料。自行构建时可用环境变量 `TOK_SIGNING_PROPERTIES` 指向源码目录之外的签名配置，密钥库路径相对于配置文件。
+
+
+
 
 一屏玩一个小实验：可交互、可玩、可导出导入的概念卡。  
-**v0.2.0** · 纯静态 Web / PWA · 无账号 · 无服务器 · 可选 BYOK AI 生成
+**v0.3.0** · 纯静态 Web / PWA · 无账号 · 无服务器 · 可选 BYOK AI 生成
 
 ![SimTok 桌面端](shots/feature-home.png)
 
@@ -27,7 +37,7 @@ SimTok 的基本单位是一张 **SimTok Card Package**：JSON 元数据 + 一�
 ## 功能
 
 - **全屏卡片流**：一屏一张卡；只在安全区滑动翻页，沙箱舞台里的拖拽/点击不会抢翻页。
-- **8 张内置卡**（概率统计 4、数学 1、编程 2、物理 1）：
+- **58 张内置卡**，原有 8 个实验包括
   - 贝叶斯诊断 · 蒙提霍尔 · 辛普森悖论 · 中心极限定理
   - 线性变换 · 排序算法 · 梯度下降 · 波的干涉
 - **先猜、再玩、后解释**：预测题、Markdown 解释、takeaway、tryThis、来源。
@@ -251,14 +261,14 @@ npm run test:e2e
 
 ## Android
 
-- 安装包：[SimTok-0.2.0.apk](../SimTok-0.2.0.apk)（4.7 MB）
+- 安装包：[SimTok-0.3.0.apk](https://github.com/actrox/SimTok/releases/download/v0.3.0/SimTok-0.3.0.apk)
 - 包名：com.simtok.app
-- 版本：0.2.0（versionCode 2）
+- 版本：0.3.0（versionCode 3）
 - 最低系统：Android 8.0（API 26）
 - 权限：仅网络访问
 - 竖屏；系统返回键关闭当前 sheet；文件分享走 Capacitor Filesystem + Share
 - 签名：keystore 别名 simtok，RSA 2048，有效期 10000 天，APK Signature Scheme v2；证书 CN=SimTok
-- SHA-256：ae18a0fe5842beadaa336428ca16f17be8392781f183f1834d0510bbfe0960ee
+- SHA-256：26513921be3f13d01eee1e9781e7a44a57bcd5f8b56cfb67314890ae4010b46f
 
 重新构建：
 
@@ -335,7 +345,7 @@ lib/
   aiPrompt.ts            AI system/user prompt
   aiClient.ts            OpenAI-compatible 客户端、JSON 解析、错误
   aiSettings.ts          provider 设置与 key 存储
-public/cards/            8 张内置卡 + manifest
+public/cards/            58 张内置卡 + manifest
 scripts/
   build-cards.mjs        内置卡打包
   build-sw.mjs           PWA service worker

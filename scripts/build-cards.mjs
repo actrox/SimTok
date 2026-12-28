@@ -10,6 +10,7 @@ const outDir = join(root, "public", "cards");
 const CREATED_AT = Date.UTC(2026, 11, 25, 0, 0, 0);
 const REVIEWED_AT = "2026-12-25";
 
+import { labs } from "./labs.mjs";
 const cards = [
   {
     id: "simtok.bayes",
@@ -225,9 +226,9 @@ mkdirSync(outDir, { recursive: true });
 
 const manifest = { schema: "simtok.manifest", version: 1, cards: [] };
 const summary = [];
+cards.push(...labs);
 for (const card of cards) {
-  const htmlPath = join(cardsDir, card.file);
-  const html = readFileSync(htmlPath, "utf8");
+  const html = card.html ?? readFileSync(join(cardsDir, card.file), "utf8");
   if (!html.includes("simtok-card") || !html.includes("ready")) {
     throw new Error(card.file + " does not look like a SimTok stage (missing ready/readout bridge).");
   }
@@ -249,7 +250,10 @@ for (const card of cards) {
     prediction: card.prediction,
     explanation: card.explanation,
     stage: { runtime: "html-v1", html },
-    meta: {
+    meta: card.html ? {
+      author: { name: "SimTok 精选实验" }, ai: { generated: true },
+      createdAt: Date.UTC(2026, 11, 27), exportable: true,
+    } : {
       author: { name: "SimTok 内置卡组" },
       license: "CC BY 4.0",
       ai: { generated: false },

@@ -67,22 +67,25 @@ async function importCard(page: Page, file: string, save = true): Promise<void> 
 
 test("builtin feed: tabs, keyboard, prediction, explanation, seen and saved", async ({ page }) => {
   await gotoApp(page);
-  await expect(activeCard(page).locator(".card-title")).toContainText("阳性");
-  await expect(activeCard(page).getByTestId("readout")).toContainText("后验概率");
-  await expect(activeCard(page).getByTestId("readout")).toContainText("15.3%");
+  // 首屏由本地洗牌决定，重启舞台后应恢复同一张卡的读数。
+  const title = activeCard(page).locator(".card-title");
+  await expect(title).not.toHaveText("");
+  const readout = activeCard(page).getByTestId("readout");
+  await expect(readout).toHaveText(/\d/);
+  const initial = (await readout.textContent())!;
 
   await activeCard(page).getByTestId("stage-stop").click();
   await expect(activeCard(page).getByTestId("stage-gate")).toContainText("舞台已停止");
   await waitStageReady(page);
-  await expect(activeCard(page).getByTestId("readout")).toContainText("后验概率");
+  await expect(readout).toHaveText(initial);
 
   await page.getByTestId("feed-tab-math").click();
   await expect(activeCard(page).locator(".category-pill")).toContainText("数学");
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(14);
   await waitStageReady(page);
 
   await page.getByTestId("feed-tab-all").click();
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(8);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(58);
   await waitStageReady(page);
 
   const shuffledBefore = await page.locator("[data-testid=card-shell]").evaluateAll((els) =>
@@ -139,17 +142,17 @@ test("builtin feed: tabs, keyboard, prediction, explanation, seen and saved", as
 test("library: search, copy to mine, trust, hide and built-in-only", async ({ page }) => {
   await gotoApp(page);
   await openLibrary(page);
-  await expect(page.locator('[data-testid="library-item"]')).toHaveCount(8);
+  await expect(page.locator('[data-testid="library-item"]')).toHaveCount(58);
 
   await page.getByTestId("library-search").fill("bayes");
   await expect(page.locator('[data-testid="library-item"]')).toHaveCount(1);
   await page.getByTestId("library-search").fill("");
-  await expect(page.locator('[data-testid="library-item"]')).toHaveCount(8);
+  await expect(page.locator('[data-testid="library-item"]')).toHaveCount(58);
 
   const firstBuiltin = page.locator('[data-testid="library-item"][data-origin="builtin"]').first();
   await firstBuiltin.getByTestId("library-action-copy").click();
   await expect(page.getByTestId("toast")).toContainText("已复制为我的卡");
-  await expect(page.locator('[data-testid="library-item"]')).toHaveCount(9);
+  await expect(page.locator('[data-testid="library-item"]')).toHaveCount(59);
 
   await page.getByTestId("library-tab-created").click();
   await expect(page.locator('[data-testid="library-item"]')).toHaveCount(1);
@@ -160,11 +163,11 @@ test("library: search, copy to mine, trust, hide and built-in-only", async ({ pa
   await expect(copy.locator(".trust-pill")).toContainText("已信任");
   await closeSheet(page, "library-sheet");
 
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(9);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(59);
   await page.getByTestId("toggle-builtin-only").click();
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(8);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(58);
   await page.getByTestId("toggle-builtin-only").click();
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(9);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(59);
 
   await openLibrary(page);
   await page.getByTestId("library-tab-builtin").click();
@@ -172,7 +175,7 @@ test("library: search, copy to mine, trust, hide and built-in-only", async ({ pa
   await builtinRow.getByTestId("library-action-hide").click();
   await expect(page.getByTestId("toast")).toContainText("已隐藏");
   await closeSheet(page, "library-sheet");
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(8);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(58);
 
   await openLibrary(page);
   await page.getByTestId("library-tab-builtin").click();
@@ -181,7 +184,7 @@ test("library: search, copy to mine, trust, hide and built-in-only", async ({ pa
   await hiddenRow.getByTestId("library-action-hide").click();
   await expect(page.getByTestId("toast")).toContainText("取消隐藏");
   await closeSheet(page, "library-sheet");
-  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(9);
+  await expect(page.locator('[data-testid="card-shell"]')).toHaveCount(59);
 });
 
 test("import, provenance, export, conflicts and duplicate skip", async ({ page }) => {
@@ -422,3 +425,4 @@ test.describe("mobile viewport", () => {
     expect(requests).toEqual([]);
   });
 });
+
